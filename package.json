@@ -1,0 +1,24 @@
+{
+  "name": "seizu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.mjs",
+    "prepare:data": "node tools/archive.mjs",
+    "prepare:maps": "node tools/maps.mjs",
+    "review": "node tools/review.mjs"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "playwright-core": "1.66.1",
+    "sharp": "^0.34.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}
