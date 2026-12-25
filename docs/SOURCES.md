@@ -25,3 +25,8 @@ Run `npm run prepare:data` only to rebuild the bundled pack. From block 170, [Bl
 These records are facts published by participants on Bitcoin mainnet. No copyright is claimed over chain facts. No explorer UI, commentary, attribution labels or API response dumps are redistributed. See [manifest](../public/data/manifest.json) for sources, times, checksum and hashes. The parser is intentionally limited to this range.
 
 The replay groups exact pay-to-public-key scripts and uses integer satoshis. Genesis is recorded and excluded from the spendable set. A reward created at height h can be spent in block h + 100. The 40 BTC output in transaction f4184fc5… uses the original locking script. This alone gives no identity or intent. [Bitcoin developer guide](https://developer.bitcoin.org/devguide/transactions.html).
+
+## Rendering and review material
+
+- [Three.js r188](https://github.com/mrdoob/three.js/tree/r188), three.js authors, bundled by Vite. [MIT notice](../public/three-license.txt). The original mark, line icons, GLSL, deterministic decorative sky and layout were created for this project.
+- [Review stills and video](review/) contain the Earth imagery and fonts credited above. The static reference fallback is a WebP downsample of the clean Earth still. These media retain the underlying asset terms. The recording is silent.
