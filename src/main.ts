@@ -11,17 +11,20 @@ const state = new Store()
 const canvas = document.querySelector('canvas')!
 let scene: Scene | undefined
 try {
-  scene = new Scene(canvas,state)
+  scene = new Scene(canvas, state)
 } catch (error) {
   console.warn('Using the local ledger', error)
   state.fallback = true
   state.panel = 'ledger'
 }
 const trace = new Trace()
-const release = controls(state,canvas,scene?.graph)
-let last = 0, request = 0, elapsed = 0, slow = 0
+const release = controls(state, canvas, scene?.graph)
+let last = 0,
+  request = 0,
+  elapsed = 0,
+  slow = 0
 function tick(now: number) {
-  const dt = last ? Math.min(.1,(now-last)*.001) : .016
+  const dt = last ? Math.min(0.1, (now - last) * 0.001) : 0.016
   last = now
   if (state.playing && state.requested === state.height && state.height >= 0) {
     elapsed += dt * state.rate
@@ -31,10 +34,13 @@ function tick(now: number) {
     }
   } else if (!state.playing) elapsed = 0
   if (scene && !state.fallback) {
-    scene.render(state,now,dt)
-    trace.draw(state,scene,now)
-    slow = dt > .026 ? slow + 1 : Math.max(0, slow-1)
-    if (slow > 70) { state.quality = Math.max(.68,state.quality*.84); slow = 0 }
+    scene.render(state, now, dt)
+    trace.draw(state, scene, now)
+    slow = dt > 0.026 ? slow + 1 : Math.max(0, slow - 1)
+    if (slow > 70) {
+      state.quality = Math.max(0.68, state.quality * 0.84)
+      slow = 0
+    }
   }
   request = requestAnimationFrame(tick)
 }
@@ -54,19 +60,21 @@ function restored() {
   state.fallback = !scene
   state.update()
 }
-canvas.addEventListener('webglcontextlost',lost)
-canvas.addEventListener('webglcontextrestored',restored)
-document.addEventListener('visibilitychange',visibility)
+canvas.addEventListener('webglcontextlost', lost)
+canvas.addEventListener('webglcontextrestored', restored)
+document.addEventListener('visibilitychange', visibility)
 visibility()
 
 function dispose() {
   cancelAnimationFrame(request)
-  document.removeEventListener('visibilitychange',visibility)
-  canvas.removeEventListener('webglcontextlost',lost)
-  canvas.removeEventListener('webglcontextrestored',restored)
+  document.removeEventListener('visibilitychange', visibility)
+  canvas.removeEventListener('webglcontextlost', lost)
+  canvas.removeEventListener('webglcontextrestored', restored)
   scene?.dispose()
   state.dispose()
   release()
 }
-window.addEventListener('pagehide', e => { if (!e.persisted) dispose() })
+window.addEventListener('pagehide', (e) => {
+  if (!e.persisted) dispose()
+})
 if (import.meta.hot) import.meta.hot.dispose(dispose)

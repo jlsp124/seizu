@@ -36,7 +36,8 @@ export class Camera {
       this.speed = 0
     } else {
       // Bounded acceleration keeps velocity continuous, including interrupted turns.
-      const a = 1.42, d = goal - this.turn
+      const a = 1.42,
+        d = goal - this.turn
       const v = Math.sign(d) * Math.min(0.83, Math.sqrt(2 * a * Math.abs(d)))
       this.speed += clamp(v - this.speed, -a * dt, a * dt)
       this.turn = clamp(this.turn + this.speed * dt, 0, 1)
@@ -54,10 +55,11 @@ export class Camera {
     const span = Math.min((w - inset) * (compact ? 0.89 : 0.78), (h - bottom) * 0.74)
     this.cx = (w - inset) / 2
     this.cy = (h - bottom) / 2 - (state.display ? 0 : compact ? 26 : 21)
-    const earth = state.camera.earth, cosmos = state.camera.cosmos
+    const earth = state.camera.earth,
+      cosmos = state.camera.cosmos
     this.angle = this.turn * 1.84
     this.radius = span * 0.5 * earth.zoom * (1 + 1.55 * intro)
-    this.earthX = this.cx + span * 0.30 * intro - (w * 0.74 + this.radius) * Math.pow(this.turn, 1.25) * 1.75
+    this.earthX = this.cx + span * 0.3 * intro - (w * 0.74 + this.radius) * Math.pow(this.turn, 1.25) * 1.75
     this.earthY = this.cy + span * 0.59 * intro + 0.08 * h * Math.sin(this.turn * Math.PI)
     this.graph = ease(clamp((this.turn - 0.38) / 0.62, 0, 1))
     this.cx += (1 - this.graph) * w * 0.64

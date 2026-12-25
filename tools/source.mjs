@@ -12,7 +12,8 @@ export async function source(url, name, maxBytes, gap = 0) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(60000) })
       if (!response.ok) {
-        if (response.status === 429) await wait(Math.max(60, Number(response.headers.get('Retry-After')) || 0) * 1000)
+        if (response.status === 429)
+          await wait(Math.max(60, Number(response.headers.get('Retry-After')) || 0) * 1000)
         throw new Error(url + ' ' + response.status)
       }
       const chunks = []

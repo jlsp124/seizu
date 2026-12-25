@@ -5,7 +5,13 @@ export const BTC = 100_000_000n
 export type Ref = { txid: string; index: number }
 export type Output = { script: string; index: number; value: bigint }
 export type Tx = { position: number; txid: string; coinbase: boolean; inputs: Ref[]; outputs: Output[] }
-export type Block = { height: number; hash: string; prevHash: string; headerTime: number; transactions: Tx[] }
+export type Block = {
+  height: number
+  hash: string
+  prevHash: string
+  headerTime: number
+  transactions: Tx[]
+}
 export type Coin = Ref & Output & { height: number; coinbase: boolean }
 export type Change = { tx: Tx; spent: Coin[]; created: Coin[]; fee: bigint | null }
 type Entry = { height: number; position: number; txid: string }
@@ -52,7 +58,7 @@ export class LocalArchive {
       const changes = this.apply(block)
       for (const { tx, spent, created } of changes) {
         const neighbour = this.scripts.get(spent[0]?.script)?.point
-        const touched = new Set([...spent, ...created].map(c => c.script))
+        const touched = new Set([...spent, ...created].map((c) => c.script))
         for (const script of touched) {
           let origin = this.scripts.get(script)
           if (!origin) {
@@ -71,8 +77,8 @@ export class LocalArchive {
   }
 
   private apply(block: Block): Change[] {
-    return block.transactions.map(tx => {
-      const spent = tx.inputs.map(input => {
+    return block.transactions.map((tx) => {
+      const spent = tx.inputs.map((input) => {
         const coin = this.utxo.get(key(input))
         check(coin, 'Missing input at ' + block.height)
         check(!coin.coinbase || block.height - coin.height >= 100, 'Immature reward')
@@ -102,15 +108,15 @@ export class LocalArchive {
   }
 
   atTime(seconds: number) {
-    const times = this.blocks.map(b => b.headerTime)
+    const times = this.blocks.map((b) => b.headerTime)
     if (seconds < Math.min(...times) || seconds > Math.max(...times)) return -1
-    return this.blocks.findLastIndex(b => b.headerTime <= seconds)
+    return this.blocks.findLastIndex((b) => b.headerTime <= seconds)
   }
 
   seek(height: number): Frame {
     check(Number.isInteger(height) && height >= 0 && height <= LAST, 'Outside archive')
     if (Math.abs(height - this.cursor) > 16) {
-      this.cursor = height - height % 32
+      this.cursor = height - (height % 32)
       this.utxo = new Map(this.checkpoints.get(this.cursor))
     }
     while (this.cursor > height) this.rewind()
@@ -123,16 +129,26 @@ export class LocalArchive {
       balances.set(coin.script, list)
     }
     const stars: Star[] = []
-    let circulating = 0n, mature = 0n
+    let circulating = 0n,
+      mature = 0n
     for (const { script, point, history } of this.scripts.values()) {
       if (history[0].height > height) continue
-      const past = history.filter(e => e.height <= height)
+      const past = history.filter((e) => e.height <= height)
       const coins = balances.get(script) ?? []
       const total = sum(coins)
-      const immature = sum(coins.filter(c => c.coinbase && height - c.height < 100))
+      const immature = sum(coins.filter((c) => c.coinbase && height - c.height < 100))
       circulating += total
       mature += total - immature
-      stars.push({ script, point, history: past, coins, total, immature, first: past[0].height, last: past.at(-1)!.height })
+      stars.push({
+        script,
+        point,
+        history: past,
+        coins,
+        total,
+        immature,
+        first: past[0].height,
+        last: past.at(-1)!.height,
+      })
     }
     return { block: this.blocks[height], changes: this.undo.get(height)!, stars, circulating, mature }
   }

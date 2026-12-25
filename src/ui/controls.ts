@@ -6,8 +6,21 @@ import { find, stamp, update } from './shell.ts'
 export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
   const controller = new AbortController()
   const signal = controller.signal
-  const pointers = new Map<number, { x:number; y:number }>()
-  let moved = false, distance = 0, lastTap = 0
+  window.addEventListener(
+    'hashchange',
+    () => {
+      if (location.hash === '#first-transfer') {
+        s.intro = false
+        s.display = false
+        s.shortcut()
+      }
+    },
+    { signal },
+  )
+  const pointers = new Map<number, { x: number; y: number }>()
+  let moved = false,
+    distance = 0,
+    lastTap = 0
   let hiddenTimer = 0
   function wake() {
     document.body.classList.remove('idle')
@@ -22,32 +35,65 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
   function back() {
     if (s.display) clean()
     else if (s.panel) s.toggle(null)
-    else if (s.selection && s.view === 'cosmos') { s.selection = null; s.update() }
-    else s.home()
+    else if (s.selection && s.view === 'cosmos') {
+      s.selection = null
+      s.update()
+    } else s.home()
   }
   function zoom(ratio: number) {
-    s.focus.zoom = clamp(s.focus.zoom * ratio,.68,s.view === 'earth' ? 2.8 : 4)
+    s.focus.zoom = clamp(s.focus.zoom * ratio, 0.68, s.view === 'earth' ? 2.8 : 4)
   }
   function action(name: string) {
     const [key, value] = name.split('-')
     switch (key) {
-      case 'earth': case 'cosmos': s.world(key); break
-      case 'about': case 'ledger': case 'layers': case 'stars': case 'jump':
+      case 'earth':
+      case 'cosmos':
+        s.world(key)
+        break
+      case 'about':
+      case 'ledger':
+      case 'layers':
+      case 'stars':
+      case 'jump':
         if (key === 'jump') s.playing = false
         s.toggle(key)
         break
-      case 'close': back(); break
-      case 'display': clean(); break
-      case 'next': s.step(1); break
-      case 'prev': s.step(-1); break
-      case 'play': s.play(); break
-      case 'shortcut': s.shortcut(); break
-      case 'retry': s.seek(s.requested); break
-      case 'plus': zoom(1.25); break
-      case 'minus': zoom(.8); break
-      case 'reset': s.home(); break
-      case 'focus': s.approach(); break
-      case 'star': s.select(s.frame!.stars[Number(value)],true); break
+      case 'close':
+        back()
+        break
+      case 'display':
+        clean()
+        break
+      case 'next':
+        s.step(1)
+        break
+      case 'prev':
+        s.step(-1)
+        break
+      case 'play':
+        s.play()
+        break
+      case 'shortcut':
+        s.shortcut()
+        break
+      case 'retry':
+        s.seek(s.requested)
+        break
+      case 'plus':
+        zoom(1.25)
+        break
+      case 'minus':
+        zoom(0.8)
+        break
+      case 'reset':
+        s.home()
+        break
+      case 'focus':
+        s.approach()
+        break
+      case 'star':
+        s.select(s.frame!.stars[Number(value)], true)
+        break
       case 'history':
         s.playing = false
         s.seek(Number(value))
@@ -61,118 +107,202 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
       }
     }
   }
-  find('ui').addEventListener('click', event => {
-    const button = (event.target as Element).closest<HTMLElement>('[data-do]')
-    if (button) {
-      if (event.detail) button.blur()
-      action(button.dataset.do!)
-    }
-  }, {signal})
-  find('panel').addEventListener('submit', event => {
-    event.preventDefault()
-    const height = (event.target as HTMLFormElement).id === 'jumpForm'
-      ? find<HTMLInputElement>('jumpHeight').valueAsNumber
-      : s.times.findLastIndex(time => time <= find<HTMLInputElement>('jumpUTC').valueAsNumber / 1000)
-    if (height >= 0 && height <= LAST) {
-      s.seek(height)
-      s.toggle(null)
-    }
-  }, {signal})
-  find('speed').addEventListener('change', () => {
-    s.rate = Number(find<HTMLSelectElement>('speed').value)
-    find('speed').blur()
-  }, {signal})
+  find('ui').addEventListener(
+    'click',
+    (event) => {
+      const button = (event.target as Element).closest<HTMLElement>('[data-do]')
+      if (button) {
+        if (event.detail) button.blur()
+        action(button.dataset.do!)
+      }
+    },
+    { signal },
+  )
+  find('panel').addEventListener(
+    'submit',
+    (event) => {
+      event.preventDefault()
+      const height =
+        (event.target as HTMLFormElement).id === 'jumpForm'
+          ? find<HTMLInputElement>('jumpHeight').valueAsNumber
+          : s.times.findLastIndex((time) => time <= find<HTMLInputElement>('jumpUTC').valueAsNumber / 1000)
+      if (height >= 0 && height <= LAST) {
+        s.seek(height)
+        s.toggle(null)
+      }
+    },
+    { signal },
+  )
+  find('speed').addEventListener(
+    'change',
+    () => {
+      s.rate = Number(find<HTMLSelectElement>('speed').value)
+      find('speed').blur()
+    },
+    { signal },
+  )
   const seek = find<HTMLInputElement>('seek')
-  seek.addEventListener('input', () => {
-    s.playing = false
-    s.preview = seek.valueAsNumber
-    stamp(s)
-  }, {signal})
-  seek.addEventListener('change', () => {
-    s.preview = null
-    s.seek(seek.valueAsNumber)
-    seek.blur()
-  }, {signal})
-  seek.addEventListener('pointercancel', () => { s.preview = null; s.update() }, {signal})
+  seek.addEventListener(
+    'input',
+    () => {
+      s.playing = false
+      s.preview = seek.valueAsNumber
+      stamp(s)
+    },
+    { signal },
+  )
+  seek.addEventListener(
+    'change',
+    () => {
+      s.preview = null
+      s.seek(seek.valueAsNumber)
+      seek.blur()
+    },
+    { signal },
+  )
+  seek.addEventListener(
+    'pointercancel',
+    () => {
+      s.preview = null
+      s.update()
+    },
+    { signal },
+  )
 
-  window.addEventListener('pointerdown', () => { s.intro = false }, {signal,capture:true})
-  window.addEventListener('pointermove', wake, {signal})
-  window.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return
-    s.intro = false
-    if (e.key === 'Escape') { back(); return }
-    const target = e.target as HTMLElement
-    if (target.matches('input,select,textarea,[contenteditable]')) return
-    if (e.key === ' ' && target.matches('button,summary') && target.matches(':focus-visible')) return
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && s.panel === 'stars') {
-      const items = [...document.querySelectorAll<HTMLButtonElement>('#panel .entry')]
-      const i = items.findIndex(item => item === target)
-      if (items.length) items[clamp(i + (e.key === 'ArrowUp' ? -1 : 1),0,items.length - 1)].focus()
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      s.intro = false
+    },
+    { signal, capture: true },
+  )
+  window.addEventListener('pointermove', wake, { signal })
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return
+      s.intro = false
+      if (e.key === 'Escape') {
+        back()
+        return
+      }
+      const target = e.target as HTMLElement
+      if (target.matches('input,select,textarea,[contenteditable]')) return
+      if (e.key === ' ' && target.matches('button,summary') && target.matches(':focus-visible')) return
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && s.panel === 'stars') {
+        const items = [...document.querySelectorAll<HTMLButtonElement>('#panel .entry')]
+        const i = items.findIndex((item) => item === target)
+        if (items.length) items[clamp(i + (e.key === 'ArrowUp' ? -1 : 1), 0, items.length - 1)].focus()
+        e.preventDefault()
+        return
+      }
+      switch (e.key.toLowerCase()) {
+        case 'h':
+          if (!e.repeat) clean()
+          break
+        case 'f':
+          s.approach()
+          break
+        case ' ':
+          if (!e.repeat) s.play()
+          break
+        case 'arrowright':
+          s.step(1)
+          break
+        case 'arrowleft':
+          s.step(-1)
+          break
+        case '+':
+        case '=':
+          zoom(1.25)
+          break
+        case '-':
+          zoom(0.8)
+          break
+        default:
+          return
+      }
       e.preventDefault()
-      return
-    }
-    switch (e.key.toLowerCase()) {
-      case 'h': if (!e.repeat) clean(); break
-      case 'f': s.approach(); break
-      case ' ': if (!e.repeat) s.play(); break
-      case 'arrowright': s.step(1); break
-      case 'arrowleft': s.step(-1); break
-      case '+': case '=': zoom(1.25); break
-      case '-': zoom(.8); break
-      default: return
-    }
-    e.preventDefault()
-  }, {signal})
+    },
+    { signal },
+  )
 
-  sky.addEventListener('wheel', e => {
-    if (e.ctrlKey || e.metaKey || s.display) return
-    s.intro = false
-    e.preventDefault()
-    zoom(Math.exp(clamp(-e.deltaY * (e.deltaMode ? .04 : .0012),-.35,.35)))
-  }, {signal,passive:false})
+  sky.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.metaKey || s.display) return
+      s.intro = false
+      e.preventDefault()
+      zoom(Math.exp(clamp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0012), -0.35, 0.35)))
+    },
+    { signal, passive: false },
+  )
   const span = () => {
-    const [a,b] = pointers.values()
-    return Math.hypot(a.x-b.x,a.y-b.y)
+    const [a, b] = pointers.values()
+    return Math.hypot(a.x - b.x, a.y - b.y)
   }
-  sky.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return
-    if (s.display) { clean(); return }
-    if (['layers','about','jump'].includes(s.panel ?? '')) s.toggle(null)
-    sky.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId, { x:e.clientX, y:e.clientY })
-    moved = pointers.size > 1
-    if (moved) distance = span()
-  }, {signal})
-  sky.addEventListener('pointermove', e => {
-    const p = pointers.get(e.pointerId)
-    if (!p) return
-    const dx = e.clientX-p.x, dy = e.clientY-p.y
-    if (!moved && Math.hypot(dx,dy) < 4) return
-    moved = true
-    p.x = e.clientX
-    p.y = e.clientY
-    if (pointers.size > 1) {
-      const next = span()
-      if (distance && next) zoom(next / distance)
-      distance = next
-      return
-    }
-    const scale = 3 / (Math.min(innerWidth,innerHeight) * s.focus.zoom)
-    s.focus.yaw += (s.view === 'earth' ? -1 : 1) * dx * scale
-    s.focus.pitch = clamp(s.focus.pitch + (s.view === 'earth' ? 1 : -1) * dy * scale,-1.55,1.55)
-  }, {signal})
-  sky.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); moved = true }, {signal})
-  sky.addEventListener('pointerup', e => {
-    if (!pointers.delete(e.pointerId) || moved) return
-    const double = e.timeStamp-lastTap < 340
-    lastTap = e.timeStamp
-    if (s.view === 'cosmos' && graph) {
-      const star = graph.pick(e.clientX,e.clientY,e.pointerType === 'touch' ? 23 : 14)
-      if (star) s.select(star, double || innerWidth <= 760)
-      else if (s.panel === 'inspect') s.toggle(null)
-    } else if (double) zoom(1.5)
-  }, {signal})
-  s.addEventListener('change', () => update(s), {signal})
+  sky.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button !== 0) return
+      if (s.display) {
+        clean()
+        return
+      }
+      if (['layers', 'about', 'jump'].includes(s.panel ?? '')) s.toggle(null)
+      sky.setPointerCapture(e.pointerId)
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      moved = pointers.size > 1
+      if (moved) distance = span()
+    },
+    { signal },
+  )
+  sky.addEventListener(
+    'pointermove',
+    (e) => {
+      const p = pointers.get(e.pointerId)
+      if (!p) return
+      const dx = e.clientX - p.x,
+        dy = e.clientY - p.y
+      if (!moved && Math.hypot(dx, dy) < 4) return
+      moved = true
+      p.x = e.clientX
+      p.y = e.clientY
+      if (pointers.size > 1) {
+        const next = span()
+        if (distance && next) zoom(next / distance)
+        distance = next
+        return
+      }
+      const scale = 3 / (Math.min(innerWidth, innerHeight) * s.focus.zoom)
+      s.focus.yaw += (s.view === 'earth' ? -1 : 1) * dx * scale
+      s.focus.pitch = clamp(s.focus.pitch + (s.view === 'earth' ? 1 : -1) * dy * scale, -1.55, 1.55)
+    },
+    { signal },
+  )
+  sky.addEventListener(
+    'pointercancel',
+    (e) => {
+      pointers.delete(e.pointerId)
+      moved = true
+    },
+    { signal },
+  )
+  sky.addEventListener(
+    'pointerup',
+    (e) => {
+      if (!pointers.delete(e.pointerId) || moved) return
+      const double = e.timeStamp - lastTap < 340
+      lastTap = e.timeStamp
+      if (s.view === 'cosmos' && graph) {
+        const star = graph.pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 23 : 14)
+        if (star) s.select(star, double || innerWidth <= 760)
+        else if (s.panel === 'inspect') s.toggle(null)
+      } else if (double) zoom(1.5)
+    },
+    { signal },
+  )
+  s.addEventListener('change', () => update(s), { signal })
   update(s)
   return () => {
     controller.abort()

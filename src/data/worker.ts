@@ -10,10 +10,10 @@ async function load() {
   if (manifest.network !== 'mainnet' || manifest.schema !== 1) throw new Error('Unsupported archive')
   const data = await (await read('early.json')).arrayBuffer()
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
-  if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== manifest.sha256)
+  if (Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') !== manifest.sha256)
     throw new Error('Archive checksum mismatch')
   const archive = new LocalArchive(parsePack(new TextDecoder().decode(data)), manifest.hashes)
-  self.postMessage({ times: archive.blocks.map(b => b.headerTime) })
+  self.postMessage({ times: archive.blocks.map((b) => b.headerTime) })
   return archive
 }
 let archive: Promise<LocalArchive> | undefined

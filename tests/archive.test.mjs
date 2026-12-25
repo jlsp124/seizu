@@ -34,7 +34,7 @@ test('20 exact undo cycles including the return to the same locking script', () 
   const b = open()
   b.seek(0)
   const expected = b.seek(169)
-  const old = expected.stars.find(s => s.first === 9)
+  const old = expected.stars.find((s) => s.first === 9)
   assert.equal(old.total, 50n * BTC)
   assert.equal(old.immature, 0n)
   for (let i = 0; i < 20; i++) {
@@ -46,18 +46,24 @@ test('20 exact undo cycles including the return to the same locking script', () 
     assert.equal(payment.tx.coinbase, false)
     assert.equal(payment.fee, 0n)
     assert.deepEqual(payment.spent, old.coins)
-    assert.deepEqual(payment.created.map(c => c.value), [10n * BTC, 40n * BTC])
+    assert.deepEqual(
+      payment.created.map((c) => c.value),
+      [10n * BTC, 40n * BTC],
+    )
     assert.equal(payment.created[1].script, old.script)
-    assert.deepEqual(f.stars.find(s => s.script === old.script).coins, [payment.created[1]])
-    assert.deepEqual(f.stars.find(s => s.script === payment.created[0].script).coins, [payment.created[0]])
+    assert.deepEqual(f.stars.find((s) => s.script === old.script).coins, [payment.created[1]])
+    assert.deepEqual(f.stars.find((s) => s.script === payment.created[0].script).coins, [
+      payment.created[0],
+    ])
     assert.deepEqual(a.seek(169), expected)
   }
 })
 test('checkpoint seeks, range checks and nonmonotonic header dates', () => {
-  const a = open(), b = open()
+  const a = open(),
+    b = open()
   const all = blocks.map((_, i) => a.seek(i))
   for (let n = 0; n <= LAST; n++) {
-    const h = n * 71 % 171
+    const h = (n * 71) % 171
     assert.deepEqual(b.seek(h), all[h])
   }
   for (const bad of [0.5, -1, 171, NaN]) assert.throws(() => b.seek(bad), /Outside/)

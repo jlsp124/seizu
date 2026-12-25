@@ -6,7 +6,12 @@ export type View = 'earth' | 'cosmos'
 export type Panel = 'about' | 'ledger' | 'inspect' | 'layers' | 'jump' | 'stars' | null
 export const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 export function orbit(view: View) {
-  return { yaw: view === 'earth' ? 0.42 : 0, pitch: view === 'earth' ? 0.38 : 0, zoom: 1, focus: [0, 0, 0] as Point }
+  return {
+    yaw: view === 'earth' ? 0.42 : 0,
+    pitch: view === 'earth' ? 0.38 : 0,
+    zoom: 1,
+    focus: [0, 0, 0] as Point,
+  }
 }
 const direct = location.hash === '#first-transfer'
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -15,7 +20,9 @@ function firstVisit() {
     const seen = sessionStorage.getItem('intro')
     sessionStorage.setItem('intro', '1')
     return !seen
-  } catch { return true }
+  } catch {
+    return true
+  }
 }
 
 export class Store extends EventTarget {
@@ -51,9 +58,15 @@ export class Store extends EventTarget {
     super()
     motion.addEventListener('change', this.onMotion)
     this.worker.onmessage = ({ data }) => {
-      if (data.times) { this.times = data.times; return }
+      if (data.times) {
+        this.times = data.times
+        return
+      }
       if (data.id !== this.sequence) return
-      if (data.error) { this.failure(data.error); return }
+      if (data.error) {
+        this.failure(data.error)
+        return
+      }
       if (!this.frame) performance.mark('archive-ready')
       this.frame = data.frame
       this.error = ''
@@ -67,11 +80,21 @@ export class Store extends EventTarget {
     this.worker.onerror = () => this.failure('Cannot open the local archive.')
     this.seek(this.requested)
   }
-  get height() { return this.frame?.block.height ?? -1 }
-  get selected() { return this.frame?.stars.find(s => s.script === this.selection) }
-  get focus() { return this.camera[this.view] }
-  get widePanel() { return this.panel === 'inspect' || this.panel === 'ledger' || this.panel === 'stars' }
-  update() { this.dispatchEvent(new Event('change')) }
+  get height() {
+    return this.frame?.block.height ?? -1
+  }
+  get selected() {
+    return this.frame?.stars.find((s) => s.script === this.selection)
+  }
+  get focus() {
+    return this.camera[this.view]
+  }
+  get widePanel() {
+    return this.panel === 'inspect' || this.panel === 'ledger' || this.panel === 'stars'
+  }
+  update() {
+    this.dispatchEvent(new Event('change'))
+  }
   private failure(detail: string) {
     this.error = detail
     this.requested = this.height < 0 ? 169 : this.height
@@ -90,7 +113,7 @@ export class Store extends EventTarget {
     this.update()
   }
   play() {
-    if (this.error) return
+    if (!this.frame || this.error) return
     this.playing = !this.playing
     if (this.playing && this.height === LAST) this.seek(0)
     this.update()
@@ -120,11 +143,14 @@ export class Store extends EventTarget {
     }
   }
   private selectReward() {
-    const nine = this.frame!.stars.find(s => s.first === 9)!
+    const nine = this.frame!.stars.find((s) => s.first === 9)!
     this.selection = nine.script
     this.selectedBirth = nine.first
-    this.camera.cosmos = { ...orbit('cosmos'), zoom: 1.78,
-      focus: [nine.point[0] + 0.15, nine.point[1] + 0.06, nine.point[2]] }
+    this.camera.cosmos = {
+      ...orbit('cosmos'),
+      zoom: 1.78,
+      focus: [nine.point[0] + 0.15, nine.point[1] + 0.06, nine.point[2]],
+    }
   }
   shortcut() {
     this.playing = false
@@ -133,7 +159,9 @@ export class Store extends EventTarget {
     this.review = true
     this.seek(169)
   }
-  home() { this.camera[this.view] = orbit(this.view) }
+  home() {
+    this.camera[this.view] = orbit(this.view)
+  }
   dispose() {
     motion.removeEventListener('change', this.onMotion)
     this.worker.terminate()

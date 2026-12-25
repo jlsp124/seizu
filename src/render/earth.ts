@@ -14,14 +14,28 @@ export class Earth {
 
   constructor(viewport: T.Vector2, state: Store) {
     const material = new T.ShaderMaterial({
-      vertexShader, fragmentShader, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
       // The outer glow is already attenuated by distance.
-      blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
       uniforms: {
-        viewport: { value: viewport }, center: { value: new T.Vector2() }, radius: { value: 0 },
-        surface: { value: null }, cloudMap: { value: null }, night: { value: null },
-        rotation: { value: new T.Vector2() }, layers: { value: new T.Vector3() },
-        noiseAmount: { value: 0 }, clock: { value: 0 }, density: { value: 1 }, detail: { value: .8 },
+        viewport: { value: viewport },
+        center: { value: new T.Vector2() },
+        radius: { value: 0 },
+        surface: { value: null },
+        cloudMap: { value: null },
+        night: { value: null },
+        rotation: { value: new T.Vector2() },
+        layers: { value: new T.Vector3() },
+        noiseAmount: { value: 0 },
+        clock: { value: 0 },
+        density: { value: 1 },
+        detail: { value: 0.8 },
       },
     })
     this.mesh = new T.Mesh(new T.PlaneGeometry(), material)
@@ -32,7 +46,10 @@ export class Earth {
 
   private async texture(name: string) {
     const map = await this.loader.loadAsync('/maps/' + name + '.webp')
-    if (this.disposed) { map.dispose(); return map }
+    if (this.disposed) {
+      map.dispose()
+      return map
+    }
     map.wrapS = T.RepeatWrapping
     map.anisotropy = 4
     this.textures.add(map)
@@ -41,7 +58,9 @@ export class Earth {
   private async prepare(state: Store) {
     const u = this.mesh.material.uniforms
     try {
-      const [day, clouds, night] = await Promise.all(['earth2048','clouds2048','lights2048'].map(m => this.texture(m)))
+      const [day, clouds, night] = await Promise.all(
+        ['earth2048', 'clouds2048', 'lights2048'].map((m) => this.texture(m)),
+      )
       if (this.disposed) return
       u.surface.value = day
       u.cloudMap.value = clouds
@@ -58,7 +77,7 @@ export class Earth {
       const pair = await Promise.all([this.texture('earth4096'), this.texture('clouds4096')])
       if (this.disposed) return
       const u = this.mesh.material.uniforms
-      for (const [i, name] of ['surface','cloudMap'].entries()) {
+      for (const [i, name] of ['surface', 'cloudMap'].entries()) {
         const old = u[name].value
         u[name].value = pair[i]
         old.dispose()
@@ -73,13 +92,16 @@ export class Earth {
     this.mesh.visible = this.ready && camera.turn < 0.97
     if (!this.mesh.visible) return
     if (!this.high && camera.radius * density > 255) void this.refine(state)
-    const { layers, camera: {earth} } = state
+    const {
+      layers,
+      camera: { earth },
+    } = state
     const u = this.mesh.material.uniforms
     u.center.value.set(camera.earthX, camera.earthY)
     u.radius.value = camera.radius
     u.density.value = density
     u.rotation.value.set(earth.yaw, earth.pitch)
-    u.clock.value = now * .001
+    u.clock.value = now * 0.001
     u.layers.value.set(+layers.clouds, +layers.lights, +layers.reflection)
     u.noiseAmount.value = +(layers.grain && !state.reduced)
   }

@@ -19,11 +19,19 @@ export function place(script: string, birth: number, earlier: Point[], parent?: 
     point = [xy * Math.cos(theta), xy * Math.sin(theta), z * r]
     if (parent) {
       // Start a new neighbour near the source with room to trace the junction.
-      point = [parent[0] + 0.45 + point[0] * 0.09, parent[1] + 0.22 + point[1] * 0.09,
-        parent[2] + point[2] * 0.18]
+      point = [
+        parent[0] + 0.45 + point[0] * 0.09,
+        parent[1] + 0.22 + point[1] * 0.09,
+        parent[2] + point[2] * 0.18,
+      ]
     }
-  } while (++tries < 64 && earlier.some(([x, y, z]) =>
-    Math.hypot(point[0] - x, point[1] - y) < 0.068 ||
-    Math.hypot(point[0] - x, point[1] - y, point[2] - z) < 0.125))
+  } while (
+    ++tries < 64 &&
+    earlier.some(
+      ([x, y, z]) =>
+        Math.hypot(point[0] - x, point[1] - y) < 0.068 ||
+        Math.hypot(point[0] - x, point[1] - y, point[2] - z) < 0.125,
+    )
+  )
   return point
 }
