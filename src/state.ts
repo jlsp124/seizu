@@ -26,6 +26,7 @@ export class Store extends EventTarget {
   requested = 169
   preview: number | null = null
   selection: string | null = null
+  selectedBirth = 0
   display = false
   playing = false
   rate = 1
@@ -53,9 +54,10 @@ export class Store extends EventTarget {
       if (data.times) { this.times = data.times; return }
       if (data.id !== this.sequence) return
       if (data.error) { this.failure(data.error); return }
+      if (!this.frame) performance.mark('archive-ready')
       this.frame = data.frame
       this.error = ''
-      if (this.review) {
+      if (this.review && this.height === 169) {
         this.review = false
         this.selectReward()
       }
@@ -78,6 +80,7 @@ export class Store extends EventTarget {
   }
   seek(height: number) {
     if (height < 0 || height > LAST || !Number.isInteger(height)) return
+    if (height !== 169) this.review = false
     this.requested = height
     this.worker.postMessage({ height, id: ++this.sequence })
   }
@@ -94,6 +97,7 @@ export class Store extends EventTarget {
   }
   world(view: View) {
     this.view = view
+    this.review = false
     this.panel = view === 'cosmos' && this.selected ? 'inspect' : null
     this.update()
   }
@@ -103,6 +107,7 @@ export class Store extends EventTarget {
   }
   select(star: Star, approach = false) {
     this.selection = star.script
+    this.selectedBirth = star.first
     this.panel = 'inspect'
     this.view = 'cosmos'
     if (approach) this.approach(star)
@@ -117,6 +122,7 @@ export class Store extends EventTarget {
   private selectReward() {
     const nine = this.frame!.stars.find(s => s.first === 9)!
     this.selection = nine.script
+    this.selectedBirth = nine.first
     this.camera.cosmos = { ...orbit('cosmos'), zoom: 1.78,
       focus: [nine.point[0] + 0.15, nine.point[1] + 0.06, nine.point[2]] }
   }

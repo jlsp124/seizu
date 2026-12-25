@@ -11,14 +11,20 @@ export class Trace {
   private birth = 0
   constructor() {
     this.host.innerHTML = `<svg width="100%" height="100%" fill="none" stroke-width="1.25">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="8" refY="5" orient="auto">
+          <path d="M0 0 10 5 0 10 2.5 5Z" fill="#cae2da"/>
+        </marker>
+      </defs>
       <g id="edges">
         <path id="inputEdge" stroke="#b6cee3" pathLength="1"/>
         <path id="outEdge" stroke="#91baa9" pathLength="1"/>
         <path id="returnEdge" stroke="#91baa9" pathLength="1"/>
+        <g fill="#e9fffa"><circle id="inputEdgeHead"/><circle id="outEdgeHead"/><circle id="returnEdgeHead"/></g>
         <path id="junction" fill="#101919" stroke="#def2ef" d="M0-6 6 0 0 6-6 0Z"/>
       </g>
     </svg>
-    <div class="tag" id="source"></div><div class="tag output" id="dest"></div><div class="tag output" id="loop"></div>`
+    <div class="tag" id="reward"></div><div class="tag" id="source"></div><div class="tag output" id="dest"></div><div class="tag output" id="loop"></div>`
   }
   private tag(id: string, x: number, y: number, text: string, opacity: number) {
     const label = find(id)
@@ -27,7 +33,8 @@ export class Trace {
     label.style.opacity = String(opacity)
   }
   draw(state: Store, scene: Scene, now: number) {
-    const chosen = state.selected
+    const chosen = state.selected ?? (state.height === 170 && !state.selection
+      ? state.frame?.stars.find(star => star.first === 9) : undefined)
     const paths = scene.graph.projected
     const source = chosen && paths.find(p => p.star === chosen)
     this.host.hidden = !source || state.view !== 'cosmos' || scene.camera.graph < .93
@@ -49,6 +56,10 @@ export class Trace {
     const b = paths.find(p => p.star.script === change.created[0].script)!
     const elapsed = state.reduced ? 2 : (now-this.birth)*.001
     const t1 = clamp(elapsed*1.8,0,1), t2 = clamp((elapsed-.55)*1.2,0,1)
+    const minted = state.frame!.changes[0].created[0]
+    const reward = paths.find(p => p.star.script === minted.script)!
+    this.tag('reward',reward.x-134,reward.y+11,amount(minted.value) + ' reward',
+      innerWidth > 760 && reward.x > 152 && reward.x < innerWidth-60 && reward.y < innerHeight-190 ? 1 : 0)
     const dx = b.x-x, dy = b.y-y
     const d = Math.max(1, Math.hypot(dx,dy))
     const nx = -dy/d, ny = dx/d
@@ -57,18 +68,28 @@ export class Trace {
     const kx = jx+nx*rad, ky = jy+ny*rad
     const lx = x+nx*rad, ly = y+ny*rad
     const path = (id:string, line:string, t:number) => {
-      const p = document.getElementById(id)!
+      const p = document.getElementById(id) as unknown as SVGPathElement
       p.setAttribute('d',line)
+      p.setAttribute('marker-mid', t === 1 ? 'url(#arrow)' : '')
+      const head = document.getElementById(id + 'Head')!
+      head.setAttribute('r', t > 0 && t < 1 ? '2.6' : '0')
+      if (t > 0 && t < 1) {
+        const point = p.getPointAtLength(t*p.getTotalLength())
+        head.setAttribute('cx',String(point.x))
+        head.setAttribute('cy',String(point.y))
+      }
       p.setAttribute('stroke-dasharray',`${t} 1`)
     }
-    path('inputEdge',`M${x} ${y} L${jx} ${jy}`,t1)
-    path('outEdge',`M${jx} ${jy} L${b.x} ${b.y}`,t2)
-    path('returnEdge',`M${jx} ${jy} C${kx} ${ky} ${lx} ${ly} ${x} ${y}`,t2)
+    path('inputEdge',`M${x} ${y} L${(x+jx)/2} ${(y+jy)/2} L${jx} ${jy}`,t1)
+    path('outEdge',`M${jx} ${jy} L${(jx+b.x)/2} ${(jy+b.y)/2} L${b.x} ${b.y}`,t2)
+    const mx = (kx+lx)*.5, my = (ky+ly)*.5
+    path('returnEdge',`M${jx} ${jy} Q${kx} ${ky} ${mx} ${my} Q${lx} ${ly} ${x} ${y}`,t2)
+    // The moving heads trace the consumption first, then both outputs together.
     const junction = document.getElementById('junction')!
     junction.setAttribute('transform',`translate(${jx},${jy}) scale(${t1})`)
     const compact = innerWidth <= 760
     this.tag('source',x-(compact ? 62 : 82),y-37,amount(change.spent[0].value),1)
     this.tag('dest',b.x-20,b.y-42,amount(change.created[0].value),t2)
-    this.tag('loop',(x+jx)*.5 + nx*rad*.86-20,(y+jy)*.5+ny*rad*.86+1,amount(change.created[1].value),t2)
+    this.tag('loop',(x+jx)*.5 + nx*rad*1.02-20,(y+jy)*.5+ny*rad*1.02+1,amount(change.created[1].value),t2)
   }
 }

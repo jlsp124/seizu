@@ -15,6 +15,8 @@ export class Scene {
   camera: Camera
   graph = new Graph(this.viewport)
   private density = 0
+  private measured = false
+  private settled = false
 
   constructor(canvas: HTMLCanvasElement, state: Store) {
     this.renderer = new T.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'default' })
@@ -39,6 +41,14 @@ export class Scene {
     u.density.value = d
     u.shimmer.value = state.reduced || !state.layers.shimmer ? 0 : t * .00069
     this.renderer.render(this.world, this.projection)
+    if (this.earth.ready && !this.measured) {
+      performance.mark('earth-drawn')
+      this.measured = true
+    }
+    if (this.measured && !state.intro && !this.settled) {
+      this.settled = true
+      performance.mark('earth-settled')
+    }
   }
   dispose() {
     this.earth.dispose()

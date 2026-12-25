@@ -20,7 +20,7 @@ export function shell() {
         `<button id="${n}" data-do="${n}">${icon(n)}<span>${n}</span></button>`).join('')}
     </nav>
     <div class="status">
-      <span class="local"><i></i>Local archive <b>0–${LAST}</b></span>
+      <span class="local"><i></i>Bitcoin archive <b>0–${LAST}</b></span>
       <button title="Hide controls (H)" aria-label="Hide controls" data-do="display">${icon('display',20)}<kbd>H</kbd></button>
     </div>
   </header>
@@ -34,7 +34,7 @@ export function shell() {
       <button data-do="minus" aria-label="Zoom out" title="Zoom out">${icon('minus')}</button>
       <button data-do="reset" aria-label="Reset camera" title="Reset camera">${icon('focus',19)}</button>
     </div>
-    <div id="reference"></div>
+    <div id="reference"></div><span class="coverage device">BLOCKS 0–${LAST}</span>
     <div class="guide">${icon('pointer',16)}Drag to orbit <em>·</em> Scroll to zoom</div>
     <div id="messages" role="status"></div>
     <aside id="panel" aria-label="Details" hidden></aside>

@@ -63,7 +63,10 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
   }
   find('ui').addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLElement>('[data-do]')
-    if (button) action(button.dataset.do!)
+    if (button) {
+      if (event.detail) button.blur()
+      action(button.dataset.do!)
+    }
   }, {signal})
   find('panel').addEventListener('submit', event => {
     event.preventDefault()

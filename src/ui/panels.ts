@@ -67,14 +67,14 @@ function split(change: Change) {
 }
 function inspector(s: Store, frame: Frame) {
   const star = s.selected
-  if (!star) return heading('Script') + '<p>This script has not appeared yet. Step forward to see it.</p>'
+  if (!star) return heading('Script') + '<p>First appears at block ' + s.selectedBirth + '.</p>'
   const review = star.first === 9 && s.height >= 169
   const after = review && s.height === 170
   const name = after ? 'First transfer' : star.first === 0 ? 'Genesis' : star.coins[0]?.coinbase ?
     'Block ' + star.first + ' reward' : 'Transfer output'
   return `${heading(name)}
     ${after ? `<div class="event">${split(frame.changes[1])}
-      <p>The block 9 reward was spent. The 40 BTC output reuses its locking script. The 10 BTC output uses a new one.</p>
+      <p>The 40 BTC output reuses the block 9 script. The 10 BTC output uses a new script.</p>
       ${row('Transaction fee', amount(frame.changes[1].fee!))}
       ${row('Separate mining reward', amount(frame.changes[0].created[0].value))}</div>`
       : `<div class="value">${amount(star.total)}<small>${star.first === 0 ? 'SPENDABLE' : 'SCRIPT BALANCE'}</small></div>
@@ -88,7 +88,7 @@ function inspector(s: Store, frame: Frame) {
     </div>
     ${detailScript(star)}
     <div class="actions"><button data-do="focus">${icon('focus',16)}Focus</button>
-    <button data-do="ledger">${icon('ledger',16)}Ledger</button></div>`
+    <button data-do="history-${star.last}">${icon('ledger',16)}Ledger #${star.last}</button></div>`
 }
 function ledger(s: Store, f: Frame) {
   return `${heading('Ledger · ' + s.height)}
