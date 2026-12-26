@@ -1,3 +1,17 @@
+# Interactive mempool · 26 December 2026 UTC
+
+[Open the local preview](http://127.0.0.1:7170/) · [Using the controls](../README.md) · [Sources](SOURCES.md)
+
+`live-observatory` remains local. GitHub Pages and the original instructions are unchanged. One selectable star now represents one observed arrival, with age, amount, fee rate, reported times and an explorer link. Added BTC/USD, queue and fee estimates, recent blocks, aggregate history from 2009, country search and sampled area counts. H follows transaction destinations, explores history or tours countries.
+
+- `npm.cmd run build` passed. The 14-file preview occupies 2,021,220 bytes. No additional dependencies, persistent transaction data or chain download. `npm.cmd run preview -- --strictPort` is serving the build and aggregate routes on loopback.
+- `npm.cmd test` passed 19 tests covering the existing replay and new data handling. Live inspection found the oldest block first in the initial message. Both block orders now resolve to the highest height. Malformed messages, duplicates, direct returns, stale quotes, missing prices, incomplete days, region aggregation and zoom have test coverage.
+- `npm.cmd run review` passed controlled browser checks for star and receipt inspection, animation, reduced motion, queue and price data, history controls, country search, wheel zoom and empty persistent storage. Verified a twelve-destination transaction across nine sizes from 320 × 568 to 1440 × 900. Corrected a mobile overlay and narrow-screen collisions. Reviewed real-feed stills of live arrivals, history, cinematic movement, the globe and regional zoom in Chrome and mobile emulation.
+- `npm.cmd run review:live` passed against the three WebSockets, both historical sources and live node map, including offline recovery. In a 240-frame desktop sample Chrome averaged 60 fps, with a 19.3 ms 95th percentile frame interval. Seven of 19 recent transactions had both reports at the sampled moment. This does not establish coverage. Additional preview checks exercised every time window, eight block records, wheel zoom, double-click reset and cinematic history. The confirmed series began on 2009-01-03 and the earliest waiting samples were from December 2016.
+- Constraints remain. Individual transfers start on tab activation. Past counts come from public aggregates. A short test cannot establish sustained performance. The node map shows live provider totals and approximate concentrations from a sample. No wallet identity, transaction origin or per-node receipt times can be derived. Public deployment of this revision and the original-code license remain owner decisions.
+
+---
+
 # Local live view · 26 December 2026 UTC
 
 [Open live view](http://127.0.0.1:7170/) · [Commands](../README.md) · [Feed details](SOURCES.md)
