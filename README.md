@@ -1,6 +1,6 @@
 # 星図 · Seizu
 
-Jovan Pahal’s local, live Bitcoin observatory. Open [the running preview](http://127.0.0.1:7170/) to watch unconfirmed transactions arrive. This branch is `live-observatory`. The [published release](https://jlsp124.github.io/seizu/) still runs the earlier replay.
+[Open Seizu](https://jlsp124.github.io/seizu/) to watch live Bitcoin activity, inspect individual transactions and explore how the network has changed since 2009. Built by Jovan Pahal.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ The page opens two read-only public transaction feeds and a Coinbase price feed 
 - **30s** and **5m** count distinct arrivals since this tab became active, up to the selected duration. The horizontal axis expands while the window fills. The waiting count comes from mempool.space’s entire queue and can differ from another node’s count.
 - **1h through 1y** open the size of the waiting line at past times. **All** opens daily confirmed transaction counts from January 3, 2009 and daily BTC prices where available. Switch between **Waiting** and **Confirmed** on the chart. The earliest waiting samples are from December 2016. Daily counts start at a seven-day view. Each history view is a snapshot as of its latest sample. Select a range again to refresh.
 - **Explore history** by dragging, moving the mouse, choosing a date, or pressing Left, Right, Home or End. Scroll over a point to narrow or widen the window. Double-click to reset. Daily counts can be added together. Waiting samples describe the size of the queue and are never added together as transfers.
-- **Nodes** checks BTC Nodes every minute while the globe is visible. Search a country or select a green marker for its rank, count, share of mapped nodes and change after refresh. Drag to rotate. Wheel, pinch or use +/− to zoom. Double-click or Escape to reset. Blue areas at closer zoom show approximate concentrations from a separate, bounded sample. No individual network addresses appear.
+- **Nodes** shows a dated BTC Nodes snapshot on GitHub Pages. A refresh runs every 30 minutes when GitHub Actions and the source are available. The local app checks every minute while the globe is visible. Search a country or select a green marker for its rank, count, share of mapped nodes and change after refresh. Drag to rotate. Wheel, pinch or use +/− to zoom. Double-click or Escape to reset. Blue areas at closer zoom show approximate concentrations from a separate, bounded sample. No individual network addresses appear.
 - **H** or the frame icon starts cinematic mode. Live mode follows a transaction and its destination amounts, history sweeps across the chosen period, and the globe tours countries. H, Escape or a tap on the sky restores controls. Reduced motion suppresses animated journeys and tours.
 
 ## How it works
@@ -34,6 +34,12 @@ The page opens two read-only public transaction feeds and a Coinbase price feed 
 The BTC figure excludes fees, data outputs and returns to the same input address. A transaction spending 50 BTC with 40 returning to that same address displays 10 BTC. New change addresses may also belong to the sender, so this is an estimate of transfers to different destinations. Arrivals may later be dropped or replaced. A large transaction shows the three largest destinations and groups the rest when there are more than four.
 
 [The local history route](tools/history.mjs) fetches only requested aggregate series. [The globe route](tools/survey.mjs) keeps the country count separate from the filtered regional sample and shows when the data was checked. The providers do not supply geographically located transaction receipts. Their clocks, relays and reporting delays cannot establish the sender's location.
+
+## GitHub Pages
+
+`npm run build:pages` builds for `/seizu/` under `.work/pages/seizu`. The browser connects directly to the live feeds and requests history from the data providers on demand. BTC Nodes requires a server-side request. The build prepares two small JSON files containing country totals and coarse area counts. Open the map to see the observation time in UTC.
+
+The `gh-pages` branch holds the tested static release and a copy of [the node refresh workflow](.github/workflows/node-map.yml). The schedule on `main` dispatches the job on `gh-pages`, the branch authorized to publish. The job uses only standard public repository runners. It refreshes the two aggregate files in a temporary copy of that release and deploys it without committing snapshots to the Git history. Failed refreshes leave the previous deployment available. Scheduling and CDN caching can delay updates.
 
 ## Checks and maintenance
 
