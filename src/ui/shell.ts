@@ -17,7 +17,7 @@ const ticks = Array.from(
 export function shell() {
   find('ui').innerHTML = `
   <header>
-    <div class="brand"><img src="/mark.svg" width="34" alt="">${title}</div>
+    <div class="brand"><img src="${import.meta.env.BASE_URL}mark.svg" width="34" alt="">${title}</div>
     <nav aria-label="Observatory">
       ${(['earth', 'cosmos', 'ledger', 'about'] as const)
         .map((n) => `<button id="${n}" data-do="${n}">${icon(n)}<span>${n}</span></button>`)

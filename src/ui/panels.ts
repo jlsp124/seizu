@@ -39,10 +39,10 @@ function about() {
       row('Esc / tap', 'Restore display')
     }
     <h3>Data and credits</h3>
-    <p>Parsed from <a href="https://github.com/Blockstream/esplora/blob/master/API.md">Blockstream</a> raw blocks. Hashes, timestamps, transactions and outputs at 0, 9, 169 and 170 cross-checked with <a href="https://www.blockchain.com/explorer/api/blockchain_api">Blockchain.com</a>. No full consensus validation. <a href="/data/manifest.json">Local manifest</a>.</p>
+    <p>Parsed from <a href="https://github.com/Blockstream/esplora/blob/master/API.md">Blockstream</a> raw blocks. Hashes, timestamps, transactions and outputs at 0, 9, 169 and 170 cross-checked with <a href="https://www.blockchain.com/explorer/api/blockchain_api">Blockchain.com</a>. No full consensus validation. <a href="${import.meta.env.BASE_URL}data/manifest.json">Archive manifest</a>.</p>
     <p>NASA Earth Observatory · <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a>, Reto Stöckli (2004) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a>, Joshua Stevens with Suomi NPP data from Miguel Román (2016). Resized and shaded in silver. No endorsement implied.</p>
     <p>Clouds from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, resized and shaded. Composite date unspecified.</p>
-    <p>Fonts under SIL OFL 1.1 · <a href="/fonts/Geist-OFL.txt">Geist Mono</a> and <a href="/fonts/Departure-LICENSE.txt">Departure Mono</a>. <a href="/three-license.txt">Three.js</a> under MIT. Original code license pending.</p>`
+    <p>Fonts under SIL OFL 1.1 · <a href="${import.meta.env.BASE_URL}fonts/Geist-OFL.txt">Geist Mono</a> and <a href="${import.meta.env.BASE_URL}fonts/Departure-LICENSE.txt">Departure Mono</a>. <a href="${import.meta.env.BASE_URL}three-license.txt">Three.js</a> under MIT. Original code license pending.</p>`
 }
 function layers(s: Store) {
   function toggle(key: keyof Store['layers'], label: string) {

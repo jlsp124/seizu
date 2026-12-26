@@ -1,5 +1,7 @@
 # Seizu · 星図
 
+[Open Seizu on GitHub Pages](https://jlsp124.github.io/seizu/) · [Replay the first transfer](https://jlsp124.github.io/seizu/#first-transfer)
+
 Jovan Pahal’s local Bitcoin observatory. Orbit a silver Earth, turn into a chart of locking scripts and replay the first 171 Bitcoin mainnet blocks. Everything needed for playback ships with the app.
 
 [![The silver Earth in Seizu](docs/review/earth.jpg)](docs/review/interaction.webm)
@@ -55,6 +57,7 @@ To replay the whole range, click the block number and jump to 0, then press Spac
 | `npm test` | Verify the archive, reconstruction, dates, seeks and undo |
 | `npm run build` | Check TypeScript and build the static app |
 | `npm run preview` | Serve the production build on loopback |
+| `npm run build:pages` | Build the GitHub Pages site in `.work/site/seizu/` with the `/seizu/` prefix. The `gh-pages` branch holds the published build. |
 | `npm run review` | Test Chrome against the running production preview on 7170 |
 | `npm run review:recovery` | Simulate missing data, graphics loss, restoration and no WebGL |
 | `npm run capture` | Regenerate review stills and the optional static fallback |
@@ -70,7 +73,7 @@ npm.cmd run capture -- video
 
 ## Code and sources
 
-- [Store and title](src/state.ts) · [Archive worker](src/data/worker.ts) · [Replay](src/data/archive.ts) · [Script layout](src/data/layout.ts)
+- [Store](src/state.ts) · [Title](index.html) · [Archive worker](src/data/worker.ts) · [Replay](src/data/archive.ts) · [Script layout](src/data/layout.ts)
 - [Shared camera](src/render/camera.ts) · [Shaders](src/render/shaders) · [Controls](src/ui/controls.ts) · [Transfer trace](src/ui/trace.ts)
 - [Original brief](ASTRA_START.md) · [Credits, terms and source URLs](docs/SOURCES.md) · [Review log](docs/PROGRESS.md)
 

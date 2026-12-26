@@ -1,7 +1,7 @@
 import { LAST, type Frame, type Star } from './data/archive.ts'
 import type { Point } from './data/layout.ts'
 
-export const title = 'Seizu'
+export const title = document.title
 export type View = 'earth' | 'cosmos'
 export type Panel = 'about' | 'ledger' | 'inspect' | 'layers' | 'jump' | 'stars' | null
 export const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))

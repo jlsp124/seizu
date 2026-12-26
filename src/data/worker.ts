@@ -1,7 +1,7 @@
 import { LocalArchive, parsePack } from './archive.ts'
 
 async function read(file: string) {
-  const response = await fetch('/data/' + file)
+  const response = await fetch(import.meta.env.BASE_URL + 'data/' + file)
   if (!response.ok) throw new Error('Cannot read ' + file)
   return response
 }

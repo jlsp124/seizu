@@ -45,7 +45,7 @@ export class Earth {
   }
 
   private async texture(name: string) {
-    const map = await this.loader.loadAsync('/maps/' + name + '.webp')
+    const map = await this.loader.loadAsync(import.meta.env.BASE_URL + 'maps/' + name + '.webp')
     if (this.disposed) {
       map.dispose()
       return map

@@ -1,11 +1,11 @@
 import './style.css'
-import { Store, title } from './state.ts'
+import { Store } from './state.ts'
 import { Scene } from './render/scene.ts'
 import { shell } from './ui/shell.ts'
 import { controls } from './ui/controls.ts'
 import { Trace } from './ui/trace.ts'
 
-document.title = title
+
 shell()
 const state = new Store()
 const canvas = document.querySelector('canvas')!
