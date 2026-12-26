@@ -1,3 +1,15 @@
+# GitHub Pages release · 26 December 2026 UTC
+
+[Open Seizu](https://jlsp124.github.io/seizu/) · [Pages deployment](https://github.com/jlsp124/seizu/actions/runs/51886474351) · [First map refresh](https://github.com/jlsp124/seizu/actions/runs/51886597615)
+
+Published the owner-approved live view from source `6558db3` as `gh-pages` commit `261a2b0`. `npm.cmd test` passed 19 tests. Both `npm.cmd run build` and `npm.cmd run build:pages` succeeded. The static release had 17 files and 2,038,367 bytes before adding the workflow. The two node summaries contain country counts and coarse cells. No previous replay pack is served.
+
+Verified all time ranges, inspected the map, tested cinematic mode and checked the signed-out site in Chrome. The first static rehearsal timed out waiting for a shared transaction. Repeating the check confirmed matches. `npm.cmd run review:live` against the public URL passed, including offline recovery. A 240-frame desktop sample averaged 59 fps with a 17.9 ms 95th percentile interval. Mobile checks used emulation.
+
+Public history runs directly against the data providers. Transactions and prices stream while visible. BTC Nodes lacks browser cross-origin access. The protected Pages branch refreshes the dated map twice hourly via GitHub Actions, subject to scheduling, caching and provider availability. Verified a refresh from dispatch on `main` through deployment and checked the newer public timestamps. No changes to the Pages environment branch rules. Original code licensing remains undecided.
+
+---
+
 # Interactive mempool · 26 December 2026 UTC
 
 [Open the local preview](http://127.0.0.1:7170/) · [Using the controls](../README.md) · [Sources](SOURCES.md)
