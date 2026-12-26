@@ -2,13 +2,19 @@ import { defineConfig } from 'vite'
 import { readFileSync } from 'node:fs'
 import { attachSurvey } from './tools/survey.mjs'
 
+import { attachHistory } from './tools/history.mjs'
+function local(server) {
+  attachSurvey(server)
+  attachHistory(server)
+}
+
 export default defineConfig({
   preview: { port: 7170 },
   plugins: [
     {
       name: 'local-seizu',
-      configureServer: attachSurvey,
-      configurePreviewServer: attachSurvey,
+      configureServer: local,
+      configurePreviewServer: local,
       generateBundle() {
         // Exclude the paused replay pack, including all historical transactions.
         const files = [
