@@ -58,7 +58,7 @@ export class LocalArchive {
     check(blocks.length === LAST + 1 && hashes.length === blocks.length, 'Incomplete archive')
     this.blocks = blocks
     const points: Point[] = []
-    const branches = new Map<Point,number>()
+    const branches = new Map<Point, number>()
     let circulating = 0n
     for (const [i, block] of blocks.entries()) {
       const { hash, height, prevHash, transactions } = block
@@ -81,9 +81,9 @@ export class LocalArchive {
         for (const script of touched) {
           let origin = this.scripts.get(script)
           if (!origin) {
-            const branch = neighbour ? branches.get(neighbour) ?? 0 : 0
-            const point = place(script, i, points, neighbour,branch)
-            if(neighbour)branches.set(neighbour,branch+1)
+            const branch = neighbour ? (branches.get(neighbour) ?? 0) : 0
+            const point = place(script, i, points, neighbour, branch)
+            if (neighbour) branches.set(neighbour, branch + 1)
             points.push(point)
             origin = { script, point, history: [] }
             this.scripts.set(script, origin)

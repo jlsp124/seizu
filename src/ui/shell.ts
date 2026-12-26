@@ -1,6 +1,8 @@
 import { title, type Store } from '../state.ts'
 import { LAST } from '../data/archive.ts'
 import { icon } from './icons.ts'
+import { network, number, observed } from '../render/network.ts'
+import { stamp, timeline } from './timeline.ts'
 import { date, utc } from './format.ts'
 import { panelContent } from './panels.ts'
 
@@ -8,47 +10,40 @@ export function find<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
 }
 
-const ticks = Array.from(
-  { length: LAST + 1 },
-  (_, i) =>
-    `<i style="left:${(i / LAST) * 100}%" class="${i % 10 === 0 ? 'major' : i % 5 === 0 ? 'minor' : ''}"></i>`,
-).join('')
-
 export function shell() {
   find('ui').innerHTML = `
   <header>
-    <div class="brand"><img src="${import.meta.env.BASE_URL}mark.svg" width="34" alt="">${title}</div>
+    <div class="brand"><span lang="ja">星図</span><b>${title}</b></div>
     <nav aria-label="Observatory">
       ${(['earth', 'cosmos', 'ledger', 'about'] as const)
         .map((n) => `<button id="${n}" data-do="${n}">${icon(n)}<span>${n}</span></button>`)
         .join('')}
     </nav>
     <div class="status">
-      <span class="local"><i></i>Bitcoin archive <b>0–${LAST}</b></span>
+      <button id="live" data-do="live" title="Read the latest block and recent transactions from mempool.space"><i></i><span>Live</span></button>
       <button title="Hide controls (H)" aria-label="Hide controls" data-do="display">${icon('display', 20)}<kbd>H</kbd></button>
     </div>
   </header>
   <main>
     <div class="tools">
       <button class="outline" id="layers" data-do="layers">${icon('layers')} Layers ${icon('down', 14)}</button>
-      <button id="stars" class="outline" data-do="stars">${icon('list')} Scripts</button>
+      <button id="stars" class="outline" data-do="stars">${icon('list')} Stars</button>
     </div>
     <div id="zoom">
       <button data-do="plus" aria-label="Zoom in" title="Zoom in">${icon('plus')}</button>
       <button data-do="minus" aria-label="Zoom out" title="Zoom out">${icon('minus')}</button>
       <button data-do="reset" aria-label="Reset camera" title="Reset camera">${icon('focus', 19)}</button>
     </div>
-    <div id="reference"></div><span class="coverage device">BLOCKS 0–${LAST}</span>
-    <div class="guide">${icon('pointer', 16)}Drag to orbit <em>·</em> Scroll to zoom</div>
+    <button id="reference" data-do="nodes"></button>
+    <div id="activity"><button id="paymentNote" hidden></button><div class="block-track"><i id="track"></i></div>
+    <div id="caption"></div><div><b id="supply"></b> <span>in circulation</span></div></div>
+    <div class="guide" id="guide"></div>
     <div id="messages" role="status"></div>
     <aside id="panel" aria-label="Details" hidden></aside>
   </main>
   <footer>
-    <div class="ruler">
-      <div class="ticks">${ticks}</div>
-      <span id="cursor"></span>
-      <input type="range" id="seek" min="0" max="${LAST}" aria-label="Block height" value="169">
-    </div>
+    ${timeline()}
+    <div id="livebar"></div>
     <div class="transport">
       <button class="stamp" data-do="jump" aria-label="Jump to a block or UTC date" title="Jump to a block or UTC date">
         <span class="device">BLOCK</span><strong id="height">—</strong>${icon('down', 16)}
@@ -62,24 +57,39 @@ export function shell() {
           <option value="1">1×</option><option value="5">5×</option><option value="25">25×</option>
         </select>${icon('down', 14)}</label>
       </div>
-      <button class="shortcut" data-do="shortcut" title="Focus the block 9 reward at block 169">${icon('transfer', 20)}First transfer ${icon('jump', 15)}</button>
+      <button class="shortcut" data-do="shortcut" title="Watch the first 10 BTC payment">${icon('transfer', 20)}First transfer ${icon('jump', 15)}</button>
     </div>
   </footer>`
 }
 
-export function stamp(s: Store) {
-  const h = s.preview ?? s.height
-  if (h < 0) return
-  find('cursor').style.left = (h / LAST) * 100 + '%'
-  find('height').textContent = String(h)
-  find('date').textContent = date(s.times[h])
-  find('time').textContent = utc(s.times[h])
-  const input = find<HTMLInputElement>('seek')
-  input.value = String(h)
-  input.setAttribute('aria-valuetext', 'Block ' + h)
-  document.body.classList.toggle('preview', s.preview !== null)
-}
 export function update(s: Store) {
+  document.body.classList.toggle('live-mode', s.live)
+  find('live').setAttribute('aria-pressed', String(s.live))
+  find('live').querySelector('span')!.textContent = s.live ? 'Replay' : 'Live'
+  if (s.live) {
+    const { data, status } = s.feed
+    find('livebar').innerHTML =
+      `<button data-do="livePanel">${data ? 'Block ' + number(data.tip.height) : 'Bitcoin network'} ${icon('down', 14)}</button><span>${status === 'online' ? 'Live · ' : status === 'stale' ? 'Offline · ' : 'Connecting…'}${data ? 'Last seen ' + utc(data.received / 1000) : ''}</span><button data-do="live">${icon('back')} Back to replay</button>`
+  }
+  const guide = find('guide')
+  const hint =
+    s.playing && !s.reduced
+      ? s.view === 'earth'
+        ? 'One orbit · 100 blocks'
+        : 'Green rings · Recent activity'
+      : 'Drag to orbit · Scroll to zoom'
+  if (guide.textContent !== hint) guide.textContent = hint
+  const reference = find('reference')
+  reference.dataset.do = s.view === 'earth' ? 'nodes' : 'stars'
+  reference.hidden = s.view === 'earth' && !s.layers.nodes
+  const info =
+    s.view === 'earth'
+      ? `<span class="pin-key"><i></i>Bitcoin nodes ${icon('jump', 13)}</span><span>${number(network.located)} mapped · ${date(observed)}</span>`
+      : `<span class="pin-key"><i></i>Stars receive bitcoin</span><span>${s.frame?.stars.length ?? 0} destinations · Select a star</span>`
+  if (reference.dataset.value !== info) {
+    reference.innerHTML = info
+    reference.dataset.value = info
+  }
   document.body.dataset.world = s.view
   document.body.classList.toggle('clean', s.display)
   document.body.classList.toggle('open', s.widePanel)
@@ -96,10 +106,6 @@ export function update(s: Store) {
   find('play').setAttribute('aria-label', s.playing ? 'Pause' : 'Play')
   find<HTMLButtonElement>('prev').disabled = s.height < 1
   find<HTMLButtonElement>('next').disabled = s.height === LAST || !s.frame
-  find('reference').innerHTML =
-    s.view === 'earth'
-      ? `<span class="device">REFERENCE IMAGERY</span><span>NASA <em>/</em> 2004 + 2016</span>`
-      : `<span class="device">SCRIPT MAP</span><span>${s.frame?.stars.length ?? '—'} scripts <em>/</em> mainnet</span>`
   const msg = find('messages')
   msg.hidden = !s.error && !s.warning && !s.fallback
   msg.textContent =
@@ -114,14 +120,31 @@ export function update(s: Store) {
     return
   }
   const changed = panel.dataset.kind !== s.panel
-  if (!changed && panel.dataset.ready === String(!!s.frame) && (s.panel === 'about' || s.panel === 'jump'))
+  if (
+    !changed &&
+    panel.dataset.ready === String(!!s.frame) &&
+    (s.panel === 'about' ||
+      (s.panel === 'jump' &&
+        panel.dataset.saved === s.saved.join() &&
+        panel.dataset.height === String(s.height)) ||
+      (s.panel === 'nodes' && panel.dataset.code === (s.region?.code ?? '')))
+  )
     return
   const focused = document.activeElement as HTMLElement
   const restore = panel.contains(focused) ? focused.dataset.do : null
-  const scroll = changed ? 0 : panel.scrollTop
+  const scroll =
+    changed || s.panel === 'nodes' || (s.panel === 'inspect' && panel.dataset.selection !== s.selection)
+      ? 0
+      : panel.scrollTop
+  panel.dataset.selection = s.selection ?? ''
   panel.dataset.kind = s.panel
+  panel.dataset.saved = s.saved.join()
+  panel.dataset.code = s.region?.code ?? ''
+  panel.dataset.height = String(s.height)
   panel.dataset.ready = String(!!s.frame)
+  const expanded = !!document.querySelector('#moreFilters[open]')
   panel.innerHTML = panelContent(s)
+  if (expanded && s.panel === 'layers') document.querySelector('#moreFilters')?.setAttribute('open', '')
   panel.scrollTop = scroll
   if (restore)
     panel.querySelector<HTMLElement>(`[data-do="${CSS.escape(restore)}"]`)?.focus({ preventScroll: true })

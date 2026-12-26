@@ -1,9 +1,13 @@
 import { LAST } from '../data/archive.ts'
 import { clamp, type Store } from '../state.ts'
-import type { Graph } from '../render/graph.ts'
-import { find, stamp, update } from './shell.ts'
+import type { Scene } from '../render/scene.ts'
+import { network } from '../render/network.ts'
+import { scope, stamp, windowStep } from './timeline.ts'
+import type { Scope } from '../data/range.ts'
+import { comparison } from './panels.ts'
+import { find, update } from './shell.ts'
 
-export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
+export function controls(s: Store, sky: HTMLCanvasElement, scene?: Scene) {
   const controller = new AbortController()
   const signal = controller.signal
   window.addEventListener(
@@ -12,7 +16,7 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
       if (location.hash === '#first-transfer') {
         s.intro = false
         s.display = false
-        s.shortcut()
+        s.shortcut(true)
       }
     },
     { signal },
@@ -44,18 +48,77 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
     s.focus.zoom = clamp(s.focus.zoom * ratio, 0.68, s.view === 'earth' ? 2.8 : 4)
   }
   function action(name: string) {
-    const [key, value] = name.split('-')
+    const [key, value, position] = name.split('-')
     switch (key) {
       case 'earth':
       case 'cosmos':
         s.world(key)
+        break
+      case 'live':
+        s.toggleLive()
+        break
+      case 'livePanel':
+        s.toggle('live')
+        break
+      case 'country': {
+        const region = network.regions.find((r) => r.code === value)
+        if (region) s.showCountry(region)
+        break
+      }
+      case 'nodes':
+        s.toggle('nodes')
+        break
+      case 'zoom': {
+        const start = Number(value),
+          end = Number(position)
+        s.scope = end - start < 25 ? 'detail' : end - start < 144 ? 'day' : 'month'
+        s.anchor = Math.floor((start + end) / 2)
+        s.playing = false
+        s.seek(start)
+        s.toggle(null)
+        break
+      }
+      case 'event':
+        s.showPayment(Number(value), Number(position ?? 1))
+        break
+      case 'earlier':
+        windowStep(s, -1)
+        break
+      case 'later':
+        windowStep(s, 1)
+        break
+      case 'save':
+        s.bookmark()
+        break
+      case 'day':
+      case 'seek':
+        s.playing = false
+        if (key === 'day') {
+          s.scope = 'day'
+          s.anchor = Number(value)
+        }
+        s.seek(Number(value))
+        s.toggle(null)
+        break
+      case 'filter': {
+        const id = value as 'active' | 'rewards'
+        s.filters[id] = !s.filters[id]
+        s.update()
+        break
+      }
+      case 'clear':
+        s.clearFilters()
         break
       case 'about':
       case 'ledger':
       case 'layers':
       case 'stars':
       case 'jump':
-        if (key === 'jump') s.playing = false
+        if (key === 'ledger' && s.live) {
+          s.toggle('live')
+          break
+        }
+        if (key === 'jump' || key === 'stars' || key === 'ledger') s.playing = false
         s.toggle(key)
         break
       case 'close':
@@ -74,7 +137,7 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
         s.play()
         break
       case 'shortcut':
-        s.shortcut()
+        s.shortcut(true)
         break
       case 'retry':
         s.seek(s.requested)
@@ -122,6 +185,10 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
     'submit',
     (event) => {
       event.preventDefault()
+      if ((event.target as HTMLFormElement).id === 'searchForm') {
+        s.search(find<HTMLInputElement>('search').value)
+        return
+      }
       const height =
         (event.target as HTMLFormElement).id === 'jumpForm'
           ? find<HTMLInputElement>('jumpHeight').valueAsNumber
@@ -138,6 +205,40 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
     () => {
       s.rate = Number(find<HTMLSelectElement>('speed').value)
       find('speed').blur()
+    },
+    { signal },
+  )
+  window.addEventListener('resize', () => stamp(s), { signal })
+  find('scope').addEventListener(
+    'change',
+    (e) => {
+      const select = e.target as HTMLSelectElement
+      scope(s, select.value as Scope)
+      select.blur()
+    },
+    { signal },
+  )
+  find('panel').addEventListener(
+    'change',
+    (e) => {
+      const el = e.target as HTMLSelectElement
+      const key = el.dataset.filter as 'min' | 'payment' | 'dormant' | 'from' | 'through' | 'depth'
+      if (key && el.validity.valid) {
+        s.filters[key] = Number(el.value)
+        s.update()
+      }
+    },
+    { signal },
+  )
+  find('panel').addEventListener(
+    'input',
+    (e) => {
+      const el = e.target as HTMLInputElement
+      if (el.id !== 'compare') return
+      if (el.validity.valid) s.compare = el.valueAsNumber
+      find('comparison').innerHTML = el.validity.valid
+        ? comparison(s)
+        : 'Enter a block from 0 to ' + LAST + '.'
     },
     { signal },
   )
@@ -294,11 +395,17 @@ export function controls(s: Store, sky: HTMLCanvasElement, graph?: Graph) {
       if (!pointers.delete(e.pointerId) || moved) return
       const double = e.timeStamp - lastTap < 340
       lastTap = e.timeStamp
-      if (s.view === 'cosmos' && graph) {
-        const star = graph.pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 23 : 14)
+      if (s.view === 'cosmos' && scene) {
+        const star = scene.graph.pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 23 : 14)
         if (star) s.select(star, double || innerWidth <= 760)
         else if (s.panel === 'inspect') s.toggle(null)
-      } else if (double) zoom(1.5)
+      } else {
+        const region =
+          s.layers.nodes && scene?.network.pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 22 : 14)
+        if (region) s.showCountry(region)
+        else if (double) zoom(1.5)
+        else if (s.panel === 'nodes') s.toggle(null)
+      }
     },
     { signal },
   )

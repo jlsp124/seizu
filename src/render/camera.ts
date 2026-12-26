@@ -19,10 +19,15 @@ export class Camera {
   radius = 0
   earthX = 0
   earthY = 0
+  longitude = 0
+  latitude = 0
+  private earthZoom = 1
   graph = 0
   angle = 0
 
   constructor(state: Store) {
+    this.longitude = state.camera.earth.yaw
+    this.latitude = state.camera.earth.pitch
     this.turn = +(state.view === 'cosmos')
     this.shift = +state.widePanel
     this.zoom = state.camera.cosmos.zoom
@@ -58,7 +63,15 @@ export class Camera {
     const earth = state.camera.earth,
       cosmos = state.camera.cosmos
     this.angle = this.turn * 1.84
-    this.radius = span * 0.5 * earth.zoom * (1 + 1.55 * intro)
+    const follow = state.reduced ? 1 : 1 - Math.exp(-dt * 15)
+    if (state.layers.drift && !state.reduced && state.display) {
+      if (state.view === 'earth') earth.yaw += dt * 0.016
+      else cosmos.yaw += dt * 0.024
+    }
+    this.longitude += (earth.yaw - this.longitude) * follow
+    this.latitude += (earth.pitch - this.latitude) * follow
+    this.earthZoom += (earth.zoom - this.earthZoom) * k
+    this.radius = span * 0.5 * this.earthZoom * (1 + 1.55 * intro)
     this.earthX = this.cx + span * 0.3 * intro - (w * 0.74 + this.radius) * Math.pow(this.turn, 1.25) * 1.75
     this.earthY = this.cy + span * 0.59 * intro + 0.08 * h * Math.sin(this.turn * Math.PI)
     this.graph = ease(clamp((this.turn - 0.38) / 0.62, 0, 1))
@@ -69,7 +82,7 @@ export class Camera {
     this.sinY = Math.sin(cosmos.yaw)
     this.cosP = Math.cos(cosmos.pitch)
     this.sinP = Math.sin(cosmos.pitch)
-    this.scale = span * this.zoom * 0.5
+    this.scale = (span * this.zoom * 0.5) / (1 + 0.00084 * Math.max(0, state.height - 170))
   }
 
   project([x, y, z]: Point): Point {

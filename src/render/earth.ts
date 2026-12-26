@@ -28,14 +28,15 @@ export class Earth {
         center: { value: new T.Vector2() },
         radius: { value: 0 },
         surface: { value: null },
-        cloudMap: { value: null },
+
         night: { value: null },
         rotation: { value: new T.Vector2() },
-        layers: { value: new T.Vector3() },
+        layers: { value: new T.Vector2() },
         noiseAmount: { value: 0 },
         clock: { value: 0 },
         density: { value: 1 },
         detail: { value: 0.8 },
+        newBlock: { value: 0 },
       },
     })
     this.mesh = new T.Mesh(new T.PlaneGeometry(), material)
@@ -58,12 +59,10 @@ export class Earth {
   private async prepare(state: Store) {
     const u = this.mesh.material.uniforms
     try {
-      const [day, clouds, night] = await Promise.all(
-        ['earth2048', 'clouds2048', 'lights2048'].map((m) => this.texture(m)),
-      )
+      const [day, night] = await Promise.all(['earth2048', 'lights2048'].map((m) => this.texture(m)))
       if (this.disposed) return
       u.surface.value = day
-      u.cloudMap.value = clouds
+
       u.night.value = night
       this.ready = true
     } catch {
@@ -74,17 +73,17 @@ export class Earth {
   private async refine(state: Store) {
     this.high = true
     try {
-      const pair = await Promise.all([this.texture('earth4096'), this.texture('clouds4096')])
+      const surface = await this.texture('earth4096')
       if (this.disposed) return
       const u = this.mesh.material.uniforms
-      for (const [i, name] of ['surface', 'cloudMap'].entries()) {
-        const old = u[name].value
-        u[name].value = pair[i]
+      {
+        const old = u.surface.value
+        u.surface.value = surface
         old.dispose()
         this.textures.delete(old)
       }
     } catch {
-      state.warning = '4K maps unavailable. Using the 2K reference.'
+      state.warning = '4K maps unavailable. Using the 2K maps.'
       state.update()
     }
   }
@@ -92,17 +91,17 @@ export class Earth {
     this.mesh.visible = this.ready && camera.turn < 0.97
     if (!this.mesh.visible) return
     if (!this.high && camera.radius * density > 255) void this.refine(state)
-    const {
-      layers,
-      camera: { earth },
-    } = state
+    const { layers } = state
     const u = this.mesh.material.uniforms
     u.center.value.set(camera.earthX, camera.earthY)
     u.radius.value = camera.radius
+    const age = (now - state.feed.changedAt) / 2200
+    u.newBlock.value =
+      state.live && !state.reduced && age >= 0 && age <= 1 ? Math.sin(age * Math.PI) ** 2 : 0
     u.density.value = density
-    u.rotation.value.set(earth.yaw, earth.pitch)
+    u.rotation.value.set(camera.longitude, camera.latitude)
     u.clock.value = now * 0.001
-    u.layers.value.set(+layers.clouds, +layers.lights, +layers.reflection)
+    u.layers.value.set(+layers.lights, +layers.reflection)
     u.noiseAmount.value = +(layers.grain && !state.reduced)
   }
   dispose() {

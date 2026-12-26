@@ -1,7 +1,7 @@
 export type Point = [number, number, number]
 
 // Visual scatter only. An insertion looks exclusively at scripts already on the map.
-export function place(script: string, birth: number, earlier: Point[], parent?: Point,branch=0): Point {
+export function place(script: string, birth: number, earlier: Point[], parent?: Point, branch = 0): Point {
   if (birth === 0) return [0, 0, 0]
   let seed = 2166136261
   for (const char of script) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619)
@@ -20,9 +20,9 @@ export function place(script: string, birth: number, earlier: Point[], parent?: 
     if (parent) {
       // Start a new neighbour near the source with room to trace the junction.
       // Rotate successive branches through the golden angle using only prior payments.
-      const angle=branch*2.3999632297
-      const dx=0.45*Math.cos(angle)-0.22*Math.sin(angle)
-      const dy=0.45*Math.sin(angle)+0.22*Math.cos(angle)
+      const angle = branch * 2.3999632297
+      const dx = 0.45 * Math.cos(angle) - 0.22 * Math.sin(angle)
+      const dy = 0.45 * Math.sin(angle) + 0.22 * Math.cos(angle)
       point = [
         parent[0] + dx + point[0] * 0.09,
         parent[1] + dy + point[1] * 0.09,

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Camera } from './camera.ts'
 import { sky } from './sky.ts'
 import { Earth } from './earth.ts'
+import { Network } from './network.ts'
 import { Graph } from './graph.ts'
 import type { Store } from '../state.ts'
 
@@ -14,6 +15,7 @@ export class Scene {
   private earth: Earth
   camera: Camera
   graph = new Graph(this.viewport)
+  network = new Network()
   private density = 0
   private measured = false
   private settled = false
@@ -42,6 +44,7 @@ export class Scene {
     this.camera.tick(state, t, dt, w, h, this.earth.ready)
     this.earth.tick(state, this.camera, t, d)
     this.graph.tick(state, this.camera, t, d)
+    this.network.draw(state, this.camera, this.earth.ready)
     const u = this.field.material.uniforms
     u.angle.value = this.camera.angle
     u.density.value = d
@@ -58,6 +61,7 @@ export class Scene {
   }
   dispose() {
     this.earth.dispose()
+    this.network.dispose()
     for (const object of [this.field, this.earth.mesh, this.graph.points]) {
       object.geometry.dispose()
       object.material.dispose()

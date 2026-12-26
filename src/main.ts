@@ -1,10 +1,11 @@
 import './style.css'
+import './ui/replay.css'
+import { Activity } from './ui/activity.ts'
 import { Store } from './state.ts'
 import { Scene } from './render/scene.ts'
 import { shell } from './ui/shell.ts'
 import { controls } from './ui/controls.ts'
 import { Trace } from './ui/trace.ts'
-
 
 shell()
 const state = new Store()
@@ -18,7 +19,8 @@ try {
   state.panel = 'ledger'
 }
 const trace = new Trace()
-const release = controls(state, canvas, scene?.graph)
+const activity = new Activity()
+const release = controls(state, canvas, scene)
 let last = 0,
   request = 0,
   elapsed = 0,
@@ -26,6 +28,10 @@ let last = 0,
 function tick(now: number) {
   const dt = last ? Math.min(0.1, (now - last) * 0.001) : 0.016
   last = now
+  if (state.watchAt && now >= state.watchAt) {
+    state.watchAt = 0
+    if (state.height === 169 && state.view === 'cosmos') state.step(1)
+  }
   if (state.playing && state.requested === state.height && state.height >= 0) {
     elapsed += dt * state.rate
     if (elapsed >= 1) {
@@ -36,6 +42,7 @@ function tick(now: number) {
   if (scene && !state.fallback) {
     scene.render(state, now, dt)
     trace.draw(state, scene, now)
+    activity.draw(state, scene.camera, now, dt)
     slow = dt > 0.026 ? slow + 1 : Math.max(0, slow - 1)
     if (slow > 70) {
       state.quality = Math.max(0.68, state.quality * 0.84)
