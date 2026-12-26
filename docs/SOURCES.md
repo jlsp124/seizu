@@ -28,11 +28,15 @@ All three WOFF2 files are unmodified, self-hosted and licensed under the SIL Ope
 
 ## Bitcoin archive
 
-Run `npm run prepare:data` only to rebuild the bundled pack. From block 170, [Blockstream Esplora](https://github.com/Blockstream/esplora/blob/master/API.md) supplies raw blocks by parent hash. The downloader waits at least 1.1 seconds between requests, backs off on failures and saves only these tiny historical records under `.work/raw`. The parser verifies each header hash and transaction Merkle root. It strips input signatures, messages and nonessential fields. [Blockchain.com](https://www.blockchain.com/explorer/api/blockchain_api) independently supplied height, hash, timestamp, transaction IDs, output amounts and scripts at 0, 9, 169 and 170. This cross-check does not validate consensus, signatures or proof of work.
+Run `npm run prepare:data` only to rebuild the bundled pack. Starting at 999, the reader follows parent hashes to genesis. [Blockstream Esplora](https://github.com/Blockstream/esplora/blob/master/API.md) supplied heights 306–999 and 0–170. [mempool.space](https://mempool.space/docs/api/rest) supplied 171–305. The downloader now waits 1.5 seconds between cache misses, backs off on failures and saves only this small range under `.work/raw`. The parser verifies each header hash and transaction Merkle root. It strips input signatures, messages and nonessential fields. [Blockchain.com](https://www.blockchain.com/explorer/api/blockchain_api) independently supplied height, hash, timestamp, transaction IDs, output amounts and scripts at 0, 9, 169, 170, 546 and 999. This cross-check does not validate consensus, signatures or proof of work.
 
 These records are facts published by participants on Bitcoin mainnet. No copyright is claimed over chain facts. No explorer UI, commentary, attribution labels or API response dumps are redistributed. See [manifest](../public/data/manifest.json) for sources, times, checksum and hashes. The parser is intentionally limited to this range.
 
-The replay groups exact pay-to-public-key scripts and uses integer satoshis. Genesis is recorded and excluded from the spendable set. A reward created at height h can be spent in block h + 100. The 40 BTC output in transaction f4184fc5… uses the original locking script. This alone gives no identity or intent. [Bitcoin developer guide](https://developer.bitcoin.org/devguide/transactions.html).
+The replay groups identical locking scripts, including both pay-to-public-key and pay-to-public-key-hash and uses integer satoshis. Genesis is recorded and excluded from the spendable set. A reward created at height h can be spent in block h + 100. The 40 BTC output in transaction f4184fc5… uses the original locking script. This alone gives no identity or intent. [Bitcoin developer guide](https://developer.bitcoin.org/devguide/transactions.html).
+
+## Live mode
+
+Opting in reads [mempool.space](https://mempool.space/docs/api/rest) at `/api/blocks` and `/api/mempool/recent` every 15 seconds with credentials and referrer omitted. The provider can see your connection. This is one global observation point. A column is the distinct transaction IDs in samples received in the trailing 30 seconds, capped by the samples available. It is not a rate for the whole network. Samples are ephemeral, never saved or mixed into the historical archive. No credentials or paid service are required.
 
 ## Rendering and review material
 

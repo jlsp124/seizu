@@ -1,6 +1,6 @@
 import { place, type Point } from './layout.ts'
 
-export const LAST = 170
+export const LAST = 999
 export const BTC = 100_000_000n
 export type Ref = { txid: string; index: number }
 export type Output = { script: string; index: number; value: bigint }
@@ -17,7 +17,16 @@ export type Change = { tx: Tx; spent: Coin[]; created: Coin[]; fee: bigint | nul
 type Entry = { height: number; position: number; txid: string }
 type Origin = { script: string; point: Point; history: Entry[] }
 export type Star = Origin & { first: number; last: number; total: bigint; immature: bigint; coins: Coin[] }
-export type Frame = { block: Block; stars: Star[]; changes: Change[]; circulating: bigint; mature: bigint }
+export type Totals = { circulating: bigint; stars: number; payments: number }
+export type Payment = { height: number; change: Change }
+export type Frame = {
+  payments: Payment[]
+  block: Block
+  stars: Star[]
+  changes: Change[]
+  circulating: bigint
+  mature: bigint
+}
 
 const key = ({ txid, index }: Ref) => txid + ':' + index
 const sum = (items: Output[]) => items.reduce((a, o) => a + o.value, 0n)
@@ -37,6 +46,9 @@ export class LocalArchive {
   readonly blocks: Block[]
   readonly scripts = new Map<string, Origin>()
   readonly occurrences = new Map<string, Tx>()
+  readonly payments: Payment[] = []
+  readonly totals: Totals[] = []
+  private searchIndex = new Map<string, number>()
   private checkpoints = new Map<number, Map<string, Coin>>()
   private undo = new Map<number, Change[]>()
   private utxo = new Map<string, Coin>()
@@ -46,6 +58,8 @@ export class LocalArchive {
     check(blocks.length === LAST + 1 && hashes.length === blocks.length, 'Incomplete archive')
     this.blocks = blocks
     const points: Point[] = []
+    const branches = new Map<Point,number>()
+    let circulating = 0n
     for (const [i, block] of blocks.entries()) {
       const { hash, height, prevHash, transactions } = block
       check(i === height && hash === hashes[i] && hex.test(hash), 'Invalid block ' + i)
@@ -54,15 +68,22 @@ export class LocalArchive {
       for (const [j, tx] of transactions.entries()) {
         check(hex.test(tx.txid) && tx.position === j && tx.coinbase === (j === 0), 'Invalid order')
         this.occurrences.set(hash + ':' + j, tx)
+        this.searchIndex.set(hash, height)
+        if (!this.searchIndex.has(tx.txid)) this.searchIndex.set(tx.txid, height)
+        for (const out of tx.outputs)
+          if (!this.searchIndex.has(out.script)) this.searchIndex.set(out.script, height)
       }
       const changes = this.apply(block)
       for (const { tx, spent, created } of changes) {
+        if (!tx.coinbase) this.payments.push({ height, change: changes[tx.position] })
         const neighbour = this.scripts.get(spent[0]?.script)?.point
         const touched = new Set([...spent, ...created].map((c) => c.script))
         for (const script of touched) {
           let origin = this.scripts.get(script)
           if (!origin) {
-            const point = place(script, i, points, neighbour)
+            const branch = neighbour ? branches.get(neighbour) ?? 0 : 0
+            const point = place(script, i, points, neighbour,branch)
+            if(neighbour)branches.set(neighbour,branch+1)
             points.push(point)
             origin = { script, point, history: [] }
             this.scripts.set(script, origin)
@@ -70,6 +91,9 @@ export class LocalArchive {
           origin.history.push({ height, position: tx.position, txid: tx.txid })
         }
       }
+      if (i > 0)
+        circulating += sum(changes[0].created) - changes.reduce((total, c) => total + (c.fee ?? 0n), 0n)
+      this.totals.push({ circulating, stars: this.scripts.size, payments: this.payments.length })
       this.undo.set(i, changes)
       if (i % 32 === 0) this.checkpoints.set(i, new Map(this.utxo))
     }
@@ -86,7 +110,10 @@ export class LocalArchive {
         return coin
       })
       const created = tx.outputs.map((out, i) => {
-        check(out.index === i && /^4104[0-9a-f]{128}ac$/.test(out.script), 'Unexpected early script')
+        check(
+          out.index === i && /^(?:4104[0-9a-f]{128}ac|76a914[0-9a-f]{40}88ac)$/.test(out.script),
+          'Unexpected early script',
+        )
         const coin = { ...out, txid: tx.txid, height: block.height, coinbase: tx.coinbase }
         check(!this.utxo.has(key(coin)), 'Duplicate unspent output')
         if (block.height > 0) this.utxo.set(key(coin), coin)
@@ -105,6 +132,12 @@ export class LocalArchive {
       for (const coin of changes[i].spent) this.utxo.set(key(coin), coin)
     }
     this.cursor--
+  }
+
+  lookup(text: string) {
+    const term = text.trim().toLowerCase()
+    if (/^\d{1,10}$/.test(term)) return Number(term) <= LAST ? Number(term) : -1
+    return this.searchIndex.get(term) ?? -1
   }
 
   atTime(seconds: number) {
@@ -150,6 +183,13 @@ export class LocalArchive {
         last: past.at(-1)!.height,
       })
     }
-    return { block: this.blocks[height], changes: this.undo.get(height)!, stars, circulating, mature }
+    return {
+      payments: this.payments.filter((p) => p.height <= height),
+      block: this.blocks[height],
+      changes: this.undo.get(height)!,
+      stars,
+      circulating,
+      mature,
+    }
   }
 }

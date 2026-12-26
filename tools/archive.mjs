@@ -1,7 +1,7 @@
-// Bounded, pre-SegWit mainnet reader for heights 0..170 only. Reject larger encodings.
+// Bounded, pre-SegWit mainnet reader for heights 0..999 only. Reject larger encodings.
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { earlyBlocks, digest, id, endpoint } from './blocks.mjs'
+import { earlyBlocks, digest, id, endpoint, alternate } from './blocks.mjs'
 import { source } from './source.mjs'
 
 function parse({ height, hash, bytes }) {
@@ -46,19 +46,24 @@ function parse({ height, hash, bytes }) {
     return { txid, position, coinbase, inputs: coinbase ? [] : inputs, outputs }
   })
   assert.equal(p, bytes.length)
-  assert([1, 2].includes(transactions.length))
-  const root =
-    transactions.length === 1
-      ? transactions[0].txid
-      : id(Buffer.concat(transactions.map((tx) => Buffer.from(tx.txid, 'hex').reverse())))
-  assert.equal(root, merkle)
+  assert(transactions.length > 0)
+  let layer = transactions.map((tx) => tx.txid)
+  while (layer.length > 1) {
+    const parents = []
+    for (let i = 0; i < layer.length; i += 2) {
+      const pair = [layer[i], layer[i + 1] ?? layer[i]]
+      parents.push(id(Buffer.concat(pair.map((hash) => Buffer.from(hash, 'hex').reverse()))))
+    }
+    layer = parents
+  }
+  assert.equal(layer[0], merkle)
   return { height, hash, prevHash, headerTime, transactions }
 }
 
 const blocks = []
 for await (const record of earlyBlocks()) blocks.unshift(parse(record))
 const independent = 'https://blockchain.info/rawblock/'
-const anchors = [0, 9, 169, 170]
+const anchors = [0, 9, 169, 170, 546, 999]
 for (const h of anchors) {
   const b = blocks[h]
   const data = await source(independent + b.hash, 'check-' + h + '.json', 32000, 1200)
@@ -77,10 +82,11 @@ const time = (h) => statSync('.work/raw/' + h + '.dat').mtime
 const manifest = {
   schema: 1,
   network: 'mainnet',
-  ranges: [[0, 170]],
+  ranges: [[0, 999]],
   source: endpoint + '{hash}/raw',
+  additionalSource: { url: alternate + '{hash}/raw', ranges: [[171, 305]] },
   crossCheck: { url: independent + '{hash}', heights: anchors },
-  retrievalUTC: { first: time(170), last: time(0) },
+  retrievalUTC: { first: time(170), last: time(171) },
   rights:
     'Public Bitcoin ledger facts. Derived numeric fields, identifiers and locking scripts only. No copyright claimed in chain data.',
   file: 'early.json',
