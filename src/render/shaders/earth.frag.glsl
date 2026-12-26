@@ -10,6 +10,7 @@ uniform float radius;
 uniform float density;
 uniform float detail;
 uniform float newBlock;
+uniform float horizon;
 varying vec2 disk;
 
 vec2 mapPoint(vec3 n){
@@ -30,12 +31,14 @@ float grain(vec2 p){
 void main(){
   float r = length(disk);
   float px = 1./(radius*density);
-  vec3 sun = normalize(vec3(-.77,.64,.53));
-  float horizon = smoothstep(-.5,.84,dot(disk,sun.xy));
+  vec3 sun = normalize(mix(vec3(-.77,.64,.53),vec3(-.61,.62,-.60),horizon));
+  float sunlit = smoothstep(-.5,.84,dot(disk,sun.xy));
   vec3 air = vec3(.48,.75,.99)+newBlock*vec3(.52,.42,.34);
   float d = max(0.,r-1.);
   float glow = .51*exp(-d*108.) + .11*exp(-d*27.) + .03*exp(-d*14.);
-  vec3 outer = air * glow * (.14+.86*horizon);
+  vec3 outer = air * glow * (.14+.86*sunlit);
+  float dawn=exp(-36.*(disk.x+.28)*(disk.x+.28))*horizon;
+  outer+=horizon*vec3(.13,.32,.47)*exp(-d*33.)*.32+vec3(.55,.78,.96)*dawn*exp(-d*57.)*.48;
   if (r > 1.+px) {
     gl_FragColor = vec4(outer, clamp(glow,0.,1.));
     return;
@@ -61,11 +64,13 @@ void main(){
   float emission = pow(globe(night,uv).r,1.35)*layers.x;
   color += vec3(.69,.84,.98)*.52*emission*(1.-visibility);
   float rim = pow(1.-n.z,3.8);
-  color += air * (.18*rim + .9*pow(1.-n.z,15.)) * (.04+.96*horizon);
+  color += air * (.18*rim + .9*pow(1.-n.z,15.)) * (.04+.96*sunlit);
   color += vec3(.013,.018,.022)*visibility*pow(1.-n.z,1.8);
   color = pow(1.-exp(-color*1.39),vec3(.495));
-  color += air * pow(1.-n.z,24.) * (.035+.23*horizon);
+  color += air * pow(1.-n.z,24.) * (.035+.23*sunlit);
   color += grain(gl_FragCoord.xy)*noiseAmount*.022*smoothstep(.008,.18,color.g);
+  color+=horizon*vec3(.49,.72,.93)*(dawn*.67+.12)*pow(1.-n.z,7.);
+  color=mix(color,color*vec3(.57,.67,.74),horizon*smoothstep(.025,.24,1.-r));
   float edge = smoothstep(-px*.65,px*.65,1.-r);
   gl_FragColor = vec4(mix(outer,color,edge),mix(min(glow,1.),1.,edge));
 }

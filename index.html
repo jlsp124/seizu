@@ -1,35 +1,42 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
-    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-mono-latin.woff2" crossorigin />
+    <meta name="theme-color" content="#000205" />
+    <meta name="referrer" content="no-referrer" />
     <meta
       name="description"
-      content="Explore the first 1,000 Bitcoin blocks. Watch a mining reward turn into a payment, see nodes by country and follow the latest block."
+      content="Watch Bitcoin transactions move through a live star chart and explore a separate survey of Bitcoin nodes."
     />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-mono-latin.woff2" crossorigin />
     <title>Seizu</title>
   </head>
   <body>
-    <canvas id="sky" aria-label="Interactive globe and Bitcoin destinations"></canvas>
-    <div id="orbit" hidden>
-      <svg width="1" height="1" overflow="visible" aria-hidden="true">
-        <circle
-          id="progressTail"
-          stroke="#91dbbc"
-          stroke-width="1.6"
-          fill="none"
-          pathLength="100"
-          stroke-dasharray="0 80 0.38 0.62 0.48 0.52 0.52 0.48 0.56 0.44 0.6 0.4 0.64 0.36 0.68 0.32 0.72 0.28 0.76 0.24 0.8 0.2 10"
-        />
-        <circle id="progressHead" r="4.5" fill="#b5ffe1" />
-      </svg>
-    </div>
-    <div id="overlay"></div>
-    <div id="ui"></div>
-    <noscript>Please enable JavaScript and serve the local build over HTTP.</noscript>
-    <script type="module" src="/src/main.ts"></script>
+    <canvas id="sky" aria-label="Live transfer sky and interactive Earth"></canvas>
+    <svg id="paths" width="100%" height="100%" aria-hidden="true">
+      <defs>
+        <radialGradient id="ice">
+          <stop stop-color="#ffffff" />
+          <stop offset=".09" stop-color="#a8d6ff" stop-opacity=".88" />
+          <stop offset=".24" stop-color="#78bdff" stop-opacity=".32" />
+          <stop offset="1" stop-color="#4589f4" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="mint">
+          <stop stop-color="#ffffff" />
+          <stop offset=".09" stop-color="#b7ffdf" stop-opacity=".93" />
+          <stop offset=".24" stop-color="#68ffcf" stop-opacity=".32" />
+          <stop offset="1" stop-color="#52d7a1" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <g id="ambient"></g>
+      <g id="focus"></g>
+    </svg>
+    <svg id="pins" width="100%" height="100%" aria-hidden="true"></svg>
+    <div id="app"></div>
+    <dialog id="detail" aria-labelledby="heading"></dialog>
+    <noscript>Enable JavaScript to open the live Bitcoin feeds.</noscript>
+    <script type="module" src="/src/live/main.ts"></script>
   </body>
 </html>

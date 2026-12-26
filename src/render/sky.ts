@@ -17,7 +17,7 @@ export function sky(viewport: T.Vector2) {
     const r = Math.sqrt(1 - t * t)
     p.push(r * Math.sin(a), t, r * Math.cos(a))
     const b = Math.pow(rand(), 8)
-    light.push(b > 0.94 && !band ? 18 : 4, (band ? 0.14 : 0.52) * (0.19 + b), rand())
+    light.push(b > 0.94 && !band ? 18 : 4, (band ? 0.3 : 0.94) * (0.19 + b), rand())
   }
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3))

@@ -1,7 +1,7 @@
-// Retain a receipt and a few display amounts. Discard raw messages, addresses,
+// Retain a receipt and a few display amounts. Discard raw messages, full addresses,
 // scripts, signatures and any network metadata as soon as a message is parsed.
 export type Source = 'blockchain' | 'mempool'
-export type Destination = { amount: bigint; count: number }
+export type Destination = { amount: bigint; count: number; label?: string }
 export type Transfer = {
   id: string
   received: number
@@ -52,6 +52,7 @@ function parse(source: Source, raw: unknown, received: number): Transfer | undef
     return
   const sources = new Set<string>()
   const destinations = new Map<string, bigint>()
+  const labels = new Map<string, string>()
   let available = 0n,
     spent = 0n,
     returned = 0n,
@@ -73,14 +74,23 @@ function parse(source: Source, raw: unknown, received: number): Transfer | undef
       returned += out.amount
       continue
     }
+    const label = object(raw)?.scriptpubkey_address ?? object(raw)?.addr
+    if (typeof label === 'string' && /^[A-Za-z0-9]{24,90}$/.test(label))
+      labels.set(out.script, label.slice(0, 6) + '…' + label.slice(-5))
     value += out.amount
     destinations.set(out.script, (destinations.get(out.script) ?? 0n) + out.amount)
   }
   if (spent > available) return
-  const amounts = [...destinations.values()].sort((a, b) => (a === b ? 0 : a > b ? -1 : 1))
-  const shown = amounts.slice(0, 4).map((amount) => ({ amount, count: 1 }))
+  const amounts = [...destinations].sort(([, a], [, b]) => (a === b ? 0 : a > b ? -1 : 1))
+  const shown: Destination[] = amounts.slice(0, 4).map(([key, amount]) => {
+    const label = labels.get(key)
+    return label ? { amount, count: 1, label } : { amount, count: 1 }
+  })
   if (amounts.length > 4)
-    shown.splice(3, 1, { amount: amounts.slice(3).reduce((a, b) => a + b), count: amounts.length - 3 })
+    shown.splice(3, 1, {
+      amount: amounts.slice(3).reduce((a, [, b]) => a + b, 0n),
+      count: amounts.length - 3,
+    })
   const stamps: Transfer['stamps'] = {}
   if (typeof stamp === 'number' && Number.isSafeInteger(stamp) && stamp > 1231006505 && stamp < 1e10)
     stamps[source] = stamp * 1000

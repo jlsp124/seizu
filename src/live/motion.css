@@ -1,0 +1,221 @@
+#sky,
+#paths,
+#pins {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#sky {
+  touch-action: pinch-zoom;
+}
+.map #sky {
+  cursor: grab;
+  touch-action: none;
+}
+.map #sky:active {
+  cursor: grabbing;
+}
+#paths,
+#pins {
+  pointer-events: none;
+  overflow: hidden;
+}
+#paths {
+  color: #9dffda;
+  opacity: 0;
+  transition: opacity 0.42s;
+}
+.online:not(.map) #paths {
+  opacity: 1;
+}
+#paths .blue {
+  color: #a9d8ff;
+}
+.captions {
+  font-size: 14px;
+  fill: #defff0;
+  paint-order: stroke;
+  stroke: #010306;
+  stroke-linejoin: round;
+  stroke-width: 5px;
+  letter-spacing: 0.24px;
+}
+.captions text:first-child {
+  fill: var(--ice);
+  font-size: 13px;
+}
+.feature {
+  animation: enter 0.72s ease-out both;
+}
+.feature.retire {
+  animation: exit 0.41s ease-out both;
+}
+.spark path {
+  opacity: 0.95;
+}
+.wave {
+  fill: none;
+  stroke: currentColor;
+  opacity: 0;
+  animation: ring 1.5s var(--arrival) ease-out both;
+}
+.beam path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.3;
+}
+.beam .thread {
+  opacity: 0.19;
+}
+.beam :is(.trail, .tip, .mist) {
+  animation: travel var(--duration) var(--delay) cubic-bezier(0.28, 0.06, 0.44, 0.99) both;
+}
+.beam .trail {
+  --len: 0.125;
+  stroke-width: 1.6;
+  stroke-dasharray: var(--len) 1.45;
+}
+.beam .mist {
+  stroke-width: 5.7;
+  filter: blur(4px);
+  --len: 0.086;
+  stroke-dasharray: var(--len) 1.45;
+}
+.beam .tip {
+  stroke: white;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 8px currentColor);
+  --len: 0.007;
+  stroke-dasharray: var(--len) 1.45;
+}
+.feature .beam .thread {
+  animation: draw var(--duration) var(--delay) cubic-bezier(0.28, 0.06, 0.44, 0.99) both;
+  stroke-dasharray: 1 0;
+}
+.minor {
+  animation: passing 4.9s ease both;
+}
+.minor .beam .tip {
+  stroke-width: 2;
+  filter: none;
+}
+.minor .beam .mist {
+  display: none;
+}
+.minor .beam .thread,
+.minor .beam .trail {
+  stroke-width: 0.9;
+}
+.minor .beam .thread {
+  opacity: 0.5;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes passing {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  57% {
+    opacity: 0.46;
+  }
+}
+@keyframes draw {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 0.56;
+  }
+}
+@keyframes travel {
+  0% {
+    stroke-dashoffset: var(--len);
+    opacity: 0;
+  }
+  6%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: calc(var(--len) - 1);
+    opacity: 0;
+  }
+}
+.spark:not(.blue) {
+  animation: arrive 0.77s ease calc(var(--arrival) - 120ms) both;
+}
+@keyframes arrive {
+  0% {
+    opacity: 0.42;
+  }
+  35% {
+    opacity: 1;
+    filter: brightness(1.7);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
+@keyframes ring {
+  0% {
+    r: 5;
+    opacity: 0.94;
+    stroke-width: 2px;
+  }
+  100% {
+    r: 43;
+    opacity: 0;
+    stroke-width: 0.6px;
+  }
+}
+@media (max-width: 700px) {
+  .captions,
+  .captions text:first-child {
+    font-size: 12px;
+  }
+  .minor {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  .beam .thread {
+    opacity: 0.7;
+  }
+  .beam :is(.tip, .mist, .trail),
+  .minor,
+  .retire {
+    display: none;
+  }
+}
+body:not(.map) #pins {
+  display: none;
+}

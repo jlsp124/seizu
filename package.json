@@ -7,17 +7,12 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "build:pages": "npm run build -- --base=/seizu/ --outDir=.work/site/seizu",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
-    "prepare:nodes": "node tools/nodes.mjs",
-    "prepare:data": "node tools/archive.mjs",
     "prepare:maps": "node tools/maps.mjs",
-    "review": "node tools/review.mjs",
-    "review:display": "node tools/display.mjs",
-    "review:features": "node tools/features.mjs",
-    "review:recovery": "node tools/recovery.mjs",
-    "capture": "node tools/capture.mjs"
+    "review": "node tools/review-live.mjs",
+    "review:live": "node tools/review-live.mjs --live",
+    "prepare:labels": "node tools/labels.mjs"
   },
   "dependencies": { "three": "0.188.0" },
   "devDependencies": {

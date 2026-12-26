@@ -1,8 +1,23 @@
 import * as T from 'three'
 import vertexShader from './shaders/earth.vert.glsl?raw'
 import fragmentShader from './shaders/earth.frag.glsl?raw'
-import type { Store } from '../state.ts'
-import type { Camera } from './camera.ts'
+type EarthState = {
+  feed: { changedAt: number }
+  layers: { lights: boolean; reflection: boolean; grain: boolean }
+  live: boolean
+  reduced: boolean
+  warning: string
+  update: () => void
+}
+type EarthCamera = {
+  radius: number
+  earthX: number
+  earthY: number
+  turn: number
+  longitude: number
+  latitude: number
+  horizon?: number
+}
 
 export class Earth {
   private loader = new T.TextureLoader()
@@ -12,7 +27,7 @@ export class Earth {
   ready = false
   mesh: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
 
-  constructor(viewport: T.Vector2, state: Store) {
+  constructor(viewport: T.Vector2, state: EarthState) {
     const material = new T.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -37,6 +52,7 @@ export class Earth {
         density: { value: 1 },
         detail: { value: 0.8 },
         newBlock: { value: 0 },
+        horizon: { value: 0 },
       },
     })
     this.mesh = new T.Mesh(new T.PlaneGeometry(), material)
@@ -56,7 +72,7 @@ export class Earth {
     this.textures.add(map)
     return map
   }
-  private async prepare(state: Store) {
+  private async prepare(state: EarthState) {
     const u = this.mesh.material.uniforms
     try {
       const [day, night] = await Promise.all(['earth2048', 'lights2048'].map((m) => this.texture(m)))
@@ -66,11 +82,11 @@ export class Earth {
       u.night.value = night
       this.ready = true
     } catch {
-      state.warning = 'Earth maps unavailable. Cosmos and Ledger remain accessible.'
+      state.warning = 'Earth maps unavailable. Other views are still available.'
       state.update()
     }
   }
-  private async refine(state: Store) {
+  private async refine(state: EarthState) {
     this.high = true
     try {
       const surface = await this.texture('earth4096')
@@ -87,7 +103,7 @@ export class Earth {
       state.update()
     }
   }
-  tick(state: Store, camera: Camera, now: number, density: number) {
+  tick(state: EarthState, camera: EarthCamera, now: number, density: number) {
     this.mesh.visible = this.ready && camera.turn < 0.97
     if (!this.mesh.visible) return
     if (!this.high && camera.radius * density > 255) void this.refine(state)
@@ -99,6 +115,7 @@ export class Earth {
     u.newBlock.value =
       state.live && !state.reduced && age >= 0 && age <= 1 ? Math.sin(age * Math.PI) ** 2 : 0
     u.density.value = density
+    u.horizon.value = camera.horizon ?? 0
     u.rotation.value.set(camera.longitude, camera.latitude)
     u.clock.value = now * 0.001
     u.layers.value.set(+layers.lights, +layers.reflection)
