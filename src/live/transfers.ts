@@ -1,0 +1,184 @@
+// Retain a receipt and a few display amounts. Discard raw messages, addresses,
+// scripts, signatures and any network metadata as soon as a message is parsed.
+export type Source = 'blockchain' | 'mempool'
+export type Destination = { amount: bigint; count: number }
+export type Transfer = {
+  id: string
+  received: number
+  stamps: Partial<Record<Source, number>>
+  sources: number
+  destinations: number
+  outputs: Destination[]
+  value: bigint
+  returned: bigint
+  fee: bigint
+}
+export const period = 30_000
+const maxMoney = 21000000n * 100000000n
+const hex = /^[a-f0-9]{64}$/
+type ObjectMap = Record<string, unknown>
+function object(x: unknown): ObjectMap | undefined {
+  if (x && typeof x === 'object' && !Array.isArray(x)) return x as ObjectMap
+}
+function coin(x: unknown) {
+  const c = object(x)
+  const script = c?.scriptpubkey ?? c?.script
+  const value = c?.value
+  if (
+    typeof script !== 'string' ||
+    !/^(?:[\da-f]{2})*$/.test(script) ||
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value < 0
+  )
+    return
+  const amount = BigInt(value)
+  if (amount > maxMoney) return
+  return { script, amount }
+}
+function parse(source: Source, raw: unknown, received: number): Transfer | undefined {
+  const tx = object(raw)
+  if (!tx) return
+  const [id, inputs, outputs, stamp] =
+    source === 'mempool' ? [tx.txid, tx.vin, tx.vout, tx.firstSeen] : [tx.hash, tx.inputs, tx.out, tx.time]
+  if (
+    typeof id !== 'string' ||
+    !hex.test(id) ||
+    !Array.isArray(inputs) ||
+    !Array.isArray(outputs) ||
+    !inputs.length ||
+    !outputs.length
+  )
+    return
+  const sources = new Set<string>()
+  const destinations = new Map<string, bigint>()
+  let available = 0n,
+    spent = 0n,
+    returned = 0n,
+    value = 0n
+  for (const raw of inputs) {
+    const input = object(raw)
+    const prev = coin(input?.prevout ?? input?.prev_out)
+    if (!prev) return
+    sources.add(prev.script)
+    available += prev.amount
+  }
+  if (available > maxMoney) return
+  for (const raw of outputs) {
+    const out = coin(raw)
+    if (!out) return
+    spent += out.amount
+    if (!out.amount || !out.script || out.script.startsWith('6a')) continue
+    if (sources.has(out.script)) {
+      returned += out.amount
+      continue
+    }
+    value += out.amount
+    destinations.set(out.script, (destinations.get(out.script) ?? 0n) + out.amount)
+  }
+  if (spent > available) return
+  const amounts = [...destinations.values()].sort((a, b) => (a === b ? 0 : a > b ? -1 : 1))
+  const shown = amounts.slice(0, 4).map((amount) => ({ amount, count: 1 }))
+  if (amounts.length > 4)
+    shown.splice(3, 1, { amount: amounts.slice(3).reduce((a, b) => a + b), count: amounts.length - 3 })
+  const stamps: Transfer['stamps'] = {}
+  if (typeof stamp === 'number' && Number.isSafeInteger(stamp) && stamp > 1231006505 && stamp < 1e10)
+    stamps[source] = stamp * 1000
+  return {
+    id,
+    received,
+    stamps,
+    sources: sources.size,
+    destinations: destinations.size,
+    outputs: shown,
+    value,
+    returned,
+    fee: available - spent,
+  }
+}
+
+export function decode(source: Source, text: string, now: number) {
+  const rows: Transfer[] = []
+  if (text.length > 8_000_000) return { rows }
+  let data: ObjectMap | undefined
+  try {
+    data = object(JSON.parse(text))
+  } catch {
+    return { rows }
+  }
+  if (!data) return { rows }
+  const block = object(data.block)?.height
+  const height = typeof block === 'number' && Number.isSafeInteger(block) && block > 0 ? block : undefined
+  const items =
+    source === 'blockchain'
+      ? data.op === 'utx'
+        ? [data.x]
+        : []
+      : object(data['mempool-transactions'])?.added
+  if (Array.isArray(items))
+    for (const item of items) {
+      const row = parse(source, item, now)
+      if (row) rows.push(row)
+    }
+  return { rows, height }
+}
+
+export class WindowStats {
+  private recent = new Map<string, Transfer>()
+  private expiredAt = -Infinity
+  // Entries age out of the totals after 30 s. Retain IDs longer to deduplicate delayed reports.
+  private ids = new Map<string, number>()
+  record(tx: Transfer) {
+    this.expire(tx.received)
+    const existing = this.recent.get(tx.id)
+    if (existing) {
+      for (const key of ['blockchain', 'mempool'] as const) {
+        if (tx.stamps[key] && !existing.stamps[key]) existing.stamps[key] = tx.stamps[key]
+      }
+      return false
+    }
+    if (this.ids.has(tx.id)) return false
+    this.ids.set(tx.id, tx.received)
+    this.recent.set(tx.id, tx)
+    if (this.recent.size > 4096) {
+      this.recent.delete(this.recent.keys().next().value!)
+      this.expiredAt = tx.received
+    }
+    return true
+  }
+  private expire(now: number) {
+    for (const [id, t] of this.ids) {
+      if (t > now - period * 3 && this.ids.size <= 12288) break
+      this.ids.delete(id)
+    }
+    for (const [id, tx] of this.recent) {
+      if (tx.received > now - period) break
+      this.recent.delete(id)
+    }
+  }
+  stats(now: number) {
+    this.expire(now)
+    let total = 0n,
+      matched = 0
+    const buckets = Array<number>(30).fill(0)
+    for (const tx of this.recent.values()) {
+      total += tx.value
+      if (tx.stamps.blockchain && tx.stamps.mempool) matched++
+      const index = 29 - Math.floor((now - tx.received) / 1000)
+      if (index >= 0 && index < 30) buckets[index]++
+    }
+    return { total, count: this.recent.size, buckets, matched, limited: now - this.expiredAt < period }
+  }
+  clear() {
+    this.recent.clear()
+    this.ids.clear()
+    this.expiredAt = -Infinity
+  }
+}
+export function btc(amount: bigint) {
+  const sat = (amount % 100000000n).toString().padStart(8, '0').replace(/0+$/, '')
+  return String(amount / 100000000n) + (sat ? '.' + sat : '')
+}
+export function utc(t: number) {
+  return new Date(t).toISOString().slice(11, 19)
+}
