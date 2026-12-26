@@ -12,6 +12,7 @@ export type Transfer = {
   value: bigint
   returned: bigint
   fee: bigint
+  rate?: number
 }
 export const period = 30_000
 const maxMoney = 21000000n * 100000000n
@@ -104,9 +105,14 @@ function parse(source: Source, raw: unknown, received: number): Transfer | undef
     value,
     returned,
     fee: available - spent,
+    rate:
+      source === 'mempool' && typeof tx.vsize === 'number' && tx.vsize > 0 && Number.isSafeInteger(tx.vsize)
+        ? Number(available - spent) / tx.vsize
+        : undefined,
   }
 }
 
+const numeric = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : undefined)
 export function decode(source: Source, text: string, now: number) {
   const rows: Transfer[] = []
   if (text.length > 8_000_000) return { rows }
@@ -117,7 +123,21 @@ export function decode(source: Source, text: string, now: number) {
     return { rows }
   }
   if (!data) return { rows }
-  const block = object(data.block)?.height
+  // The init payload currently runs from oldest to newest. Accept either order.
+  let firstBlock = object(data.block)
+  if (!firstBlock && Array.isArray(data.blocks)) {
+    for (const entry of data.blocks) {
+      const candidate = object(entry)
+      if ((numeric(candidate?.height) ?? 0) > (numeric(firstBlock?.height) ?? 0)) firstBlock = candidate
+    }
+  }
+  const block = firstBlock?.height
+  const blockTime = numeric(firstBlock?.timestamp)
+  const waiting = numeric(object(data.mempoolInfo)?.size)
+  const fees = object(data.fees)
+  const estimates = [numeric(fees?.fastestFee), numeric(fees?.halfHourFee), numeric(fees?.hourFee)]
+  const candidate = Array.isArray(data['mempool-blocks']) ? object(data['mempool-blocks'][0]) : undefined
+  const projected = numeric(candidate?.nTx)
   const height = typeof block === 'number' && Number.isSafeInteger(block) && block > 0 ? block : undefined
   const items =
     source === 'blockchain'
@@ -130,58 +150,52 @@ export function decode(source: Source, text: string, now: number) {
       const row = parse(source, item, now)
       if (row) rows.push(row)
     }
-  return { rows, height }
+  return { rows, height, blockTime, waiting, estimates, projected }
 }
 
+export const retention = 300_000
+export const capacity = 8192
 export class WindowStats {
   private recent = new Map<string, Transfer>()
   private expiredAt = -Infinity
-  // Entries age out of the totals after 30 s. Retain IDs longer to deduplicate delayed reports.
-  private ids = new Map<string, number>()
   record(tx: Transfer) {
     this.expire(tx.received)
     const existing = this.recent.get(tx.id)
     if (existing) {
-      for (const key of ['blockchain', 'mempool'] as const) {
+      for (const key of ['blockchain', 'mempool'] as const)
         if (tx.stamps[key] && !existing.stamps[key]) existing.stamps[key] = tx.stamps[key]
-      }
+      existing.rate ??= tx.rate
       return false
     }
-    if (this.ids.has(tx.id)) return false
-    this.ids.set(tx.id, tx.received)
     this.recent.set(tx.id, tx)
-    if (this.recent.size > 4096) {
-      this.recent.delete(this.recent.keys().next().value!)
-      this.expiredAt = tx.received
+    if (this.recent.size > capacity) {
+      const oldest = this.recent.values().next().value!
+      this.recent.delete(oldest.id)
+      this.expiredAt = oldest.received
     }
     return true
   }
   private expire(now: number) {
-    for (const [id, t] of this.ids) {
-      if (t > now - period * 3 && this.ids.size <= 12288) break
-      this.ids.delete(id)
-    }
     for (const [id, tx] of this.recent) {
-      if (tx.received > now - period) break
+      if (tx.received > now - retention) break
       this.recent.delete(id)
     }
   }
-  stats(now: number) {
+  stats(now: number, window = period) {
     this.expire(now)
     let total = 0n,
       matched = 0
-    const buckets = Array<number>(30).fill(0)
+    const rows: Transfer[] = []
     for (const tx of this.recent.values()) {
+      if (tx.received <= now - window || tx.received > now) continue
       total += tx.value
       if (tx.stamps.blockchain && tx.stamps.mempool) matched++
-      const index = 29 - Math.floor((now - tx.received) / 1000)
-      if (index >= 0 && index < 30) buckets[index]++
+      rows.push(tx)
     }
-    return { total, count: this.recent.size, buckets, matched, limited: now - this.expiredAt < period }
+    return { total, count: rows.length, matched, rows, limited: now - this.expiredAt < window }
   }
   clear() {
     this.recent.clear()
-    this.ids.clear()
     this.expiredAt = -Infinity
   }
 }
