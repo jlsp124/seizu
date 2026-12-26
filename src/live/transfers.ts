@@ -14,6 +14,7 @@ export type Transfer = {
   fee: bigint
   rate?: number
 }
+export type Block = { height: number; at: number; count: number }
 export const period = 30_000
 const maxMoney = 21000000n * 100000000n
 const hex = /^[a-f0-9]{64}$/
@@ -131,6 +132,17 @@ export function decode(source: Source, text: string, now: number) {
       if ((numeric(candidate?.height) ?? 0) > (numeric(firstBlock?.height) ?? 0)) firstBlock = candidate
     }
   }
+  const blocks: Block[] = []
+  if (firstBlock) {
+    for (const item of data.block ? [data.block] : (data.blocks as unknown[])) {
+      const b = object(item)
+      const height = numeric(b?.height),
+        count = numeric(b?.tx_count),
+        at = numeric(b?.timestamp)
+      if (height && count && at && at < 1e10 && Number.isSafeInteger(height) && Number.isSafeInteger(count))
+        blocks.push({ height, count, at: at * 1000 })
+    }
+  }
   const block = firstBlock?.height
   const blockTime = numeric(firstBlock?.timestamp)
   const waiting = numeric(object(data.mempoolInfo)?.size)
@@ -150,7 +162,7 @@ export function decode(source: Source, text: string, now: number) {
       const row = parse(source, item, now)
       if (row) rows.push(row)
     }
-  return { rows, height, blockTime, waiting, estimates, projected }
+  return { rows, height, blockTime, waiting, estimates, projected, blocks }
 }
 
 export const retention = 300_000

@@ -22,7 +22,7 @@ export class World {
   // Easing on one analytic sphere keeps the same terrain during an interrupted transition.
   private offset = 0
   private orbit = orbit()
-  camera = { turn: 0, earthX: 0, earthY: 0, longitude: 0, latitude: 0, radius: 0, horizon: 1 }
+  camera = { turn: 0, earthX: 0, earthY: 0, longitude: 0, latitude: 0, radius: 0, horizon: 1, zoom: 1 }
   state: {
     feed: Stream
     warning: string
@@ -47,7 +47,15 @@ export class World {
   get ready() {
     return this.surface.ready
   }
-  draw(t: number, dt: number, target: Orbit, nodes: boolean, reduced: boolean, drift: boolean) {
+  draw(
+    t: number,
+    dt: number,
+    target: Orbit,
+    nodes: boolean,
+    reduced: boolean,
+    drift: boolean,
+    film: boolean,
+  ) {
     this.state.reduced = reduced
     const w = innerWidth,
       h = innerHeight
@@ -66,20 +74,23 @@ export class World {
     const k = this.phase * this.phase * (3 - 2 * this.phase)
     if (!reduced && drift) {
       if (nodes) target.lon += dt * 0.014
-      else this.offset += dt * 0.007
+      else this.offset += dt * (film ? 0.024 : 0.007)
     }
-    const rate = reduced ? 1 : 1 - Math.exp(-dt * 13)
+    const rate = reduced ? 1 : 1 - Math.exp(-dt * (film ? 1.45 : 13))
     const o = this.orbit
     o.lat = mix(o.lat, target.lat, rate)
     o.lon = mix(o.lon, target.lon, rate)
     o.zoom = mix(o.zoom, target.zoom, rate)
     const cam = this.camera
-    const full = Math.min(w * 0.45, Math.max(95, (h - (w < 700 ? 295 : 204)) * 0.485)) * o.zoom
+    const mobile = w < 760
+    cam.zoom = o.zoom
+    const full =
+      Math.min((mobile ? w : w - 300) * 0.455, Math.max(90, (h - (mobile ? 322 : 188)) * 0.485)) * o.zoom
     const horizonRadius = Math.max(w * 1.02, h * 0.7)
     cam.horizon = 1 - k
     cam.radius = mix(horizonRadius, full, k)
-    cam.earthX = w * 0.5
-    const edge = mix(h * (w < 700 ? 0.708 : 0.688), h * 0.5 - full, k)
+    cam.earthX = w * 0.5 + (mobile ? 0 : 135) * k
+    const edge = mix(h * (film ? 0.645 : 0.702), h * 0.5 - (mobile ? 56 : 0) - full, k)
     cam.earthY = edge + cam.radius
     cam.latitude = mix(-0.28, o.lat, k)
     cam.longitude = mix(0.21 + this.offset, o.lon, k)

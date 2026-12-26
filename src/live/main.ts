@@ -1,17 +1,22 @@
+import './base.css'
 import './view.css'
 import './motion.css'
 import { Stream } from './feed.ts'
+import type { Transfer } from './transfers.ts'
 import { World, clamp, orbit } from './world.ts'
 import { Constellation } from './constellation.ts'
 import { Survey } from './survey.ts'
-import { mount, el, modal, show, notify, update, type Panel } from './shell.ts'
+import { History, type Range } from './history.ts'
+import { mount, el, modal, show, rangeUI, update, type Panel } from './shell.ts'
 
 mount()
 const canvas = el<HTMLCanvasElement>('sky')
+const chart = el<HTMLCanvasElement>('paths')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const paths = new Constellation(notify)
+const paths = new Constellation()
 const survey = new Survey()
-const feed = new Stream((tx) => paths.accept(tx, motion.matches))
+const feed = new Stream()
+const history = new History()
 const controller = new AbortController()
 const { signal } = controller
 const listen = (id: string, fn: () => void) => el(id).addEventListener('click', fn, { signal })
@@ -22,13 +27,23 @@ try {
   document.body.classList.add('fallback')
 }
 let nodes = false,
-  clean = false,
+  film = false,
   lost = false,
   drift = true
 let target = orbit(),
   frame = 0,
   previous = 0,
   updated = 0
+let rows: Transfer[] = [],
+  inspected: Transfer | undefined
+function refresh() {
+  rows = update(feed, history, paths.current, inspected)
+}
+function reset() {
+  target = orbit()
+  survey.select(undefined, target)
+  el('pointer').hidden = true
+}
 function choose(map: boolean) {
   if (nodes === map) return
   nodes = map
@@ -37,19 +52,27 @@ function choose(map: boolean) {
   el('nodes').setAttribute('aria-pressed', String(map))
   document.querySelector<HTMLElement>('.globe')!.hidden = !map
   document.querySelector<HTMLElement>('.stream')!.hidden = map
+  paths.reset()
   if (nodes) {
-    paths.reset()
     survey.caption()
     void survey.refresh()
+  } else {
+    canvas.style.cursor = ''
+    refresh()
   }
 }
-function conceal() {
-  clean = !clean
-  document.body.classList.toggle('clean', clean)
-  el('app').inert = clean
+function cinematic() {
+  film = !film
+  document.body.classList.toggle('film', film)
+  el('exit').hidden = !film
+  el('pointer').hidden = true
+  if (nodes) reset()
+  paths.reset()
+  refresh()
 }
-function details(panel: Panel) {
-  show(panel, survey, paths.current)
+function details(panel: Panel, tx?: Transfer) {
+  inspected = tx
+  show(panel, survey, feed, history, tx)
   if (panel === 'about') {
     const btn = el<HTMLButtonElement>('drift')
     btn.disabled = motion.matches
@@ -62,55 +85,144 @@ function details(panel: Panel) {
       label()
     }
   }
-  update(feed, paths.current)
+  refresh()
 }
-function zoom(r: number) {
-  target.zoom = clamp(target.zoom * r, 0.8, 2.9)
+function zoom(r: number, x?: number, y?: number) {
+  const old = target.zoom
+  target.zoom = clamp(old * r, 0.7, 6)
+  const c = world?.camera
+  if (c && x !== undefined && y !== undefined) {
+    const scale = (1 - old / target.zoom) / Math.max(90, c.radius)
+    target.lon += ((x - c.earthX) * scale) / Math.max(0.5, Math.cos(c.latitude))
+    target.lat = clamp(target.lat + (c.earthY - y) * scale, -1.55, 1.55)
+  }
+  if (target.zoom > 1.46) void survey.zoomed()
+  el('pointer').hidden = true
+}
+async function range(r: Range, daily?: boolean) {
+  const keepDaily = history.confirmed && ['7d', '30d', '1y'].includes(r)
+  const loading = history.load(r, daily ?? (keepDaily || r === 'All'))
+  paths.reset()
+  rangeUI(history)
+  refresh()
+  await loading
+  if (signal.aborted) return
+  rangeUI(history)
+  refresh()
 }
 listen('flow', () => choose(false))
 listen('nodes', () => choose(true))
-listen('display', conceal)
-listen('about', () => details('about'))
-listen('receipt', () => details('receipt'))
-listen('focus', () => {
-  if (paths.current && !clean && !nodes) details('receipt')
+listen('display', cinematic)
+listen('exit', cinematic)
+listen('receipt', () => {
+  if (paths.current) details('receipt', paths.current)
 })
-for (const id of ['volume', 'activity', 'status', 'block']) listen(id, () => details('feeds'))
-for (const id of ['countries', 'survey']) listen(id, () => details('countries'))
-listen('home', () => {
-  target = orbit()
-  survey.select(undefined, target)
-})
-listen('plus', () => zoom(1.25))
-listen('minus', () => zoom(0.8))
+for (const [id, panel] of Object.entries({
+  market: 'market',
+  about: 'about',
+  status: 'feeds',
+  block: 'blocks',
+  volume: 'feeds',
+  activity: 'arrivals',
+  fees: 'fees',
+  pool: 'fees',
+  key: 'fees',
+  countries: 'countries',
+  survey: 'countries',
+}))
+  listen(id, () => details(panel as Panel))
+for (const button of document.querySelectorAll<HTMLElement>('[data-range]'))
+  button.addEventListener('click', () => void range(button.dataset.range as Range), { signal })
+listen('daily', () => void range(['1h', '24h'].includes(history.range) ? '7d' : history.range, true))
+listen('backlog', () => void range(history.range, false))
+listen('waiting', () => void range(history.range, history.confirmed))
+el('date').addEventListener(
+  'change',
+  () => {
+    const d = el<HTMLInputElement>('date')
+    if (!d.value || !history.rows.length) return
+    history.goTo(d.valueAsNumber)
+    rangeUI(history)
+    refresh()
+  },
+  { signal },
+)
+el('filter').addEventListener('input', () => survey.list(), { signal })
+el('list').addEventListener(
+  'click',
+  (e) => {
+    const code = (e.target as Element).closest('button')?.dataset.code
+    if (!code) return
+    survey.select(
+      survey.data?.regions.find((r) => r.code === code),
+      target,
+    )
+    el('filter').blur()
+  },
+  { signal },
+)
+el('place').addEventListener(
+  'click',
+  (e) => {
+    if ((e.target as Element).id === 'reset') reset()
+  },
+  { signal },
+)
 modal().addEventListener(
   'click',
-  (event) => {
-    const btn = (event.target as Element).closest('button')
-    if (btn?.dataset.code)
-      survey.select(
-        survey.data?.regions.find((r) => r.code === btn.dataset.code),
-        target,
-      )
-    else if (btn?.id !== 'close' && event.target !== modal()) return
-    modal().close()
+  (e) => {
+    const btn = (e.target as Element).closest('button')
+    if (btn?.dataset.id) {
+      const tx = rows.find((r) => r.id === btn.dataset.id)
+      if (tx) details('receipt', tx)
+      else btn.textContent = 'Outside this window'
+    } else if (btn?.id === 'close' || e.target === modal()) modal().close()
+  },
+  { signal },
+)
+modal().addEventListener(
+  'close',
+  () => {
+    inspected = undefined
   },
   { signal },
 )
 window.addEventListener(
   'keydown',
-  (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || modal().open || event.isComposing) return
-    if (event.key === 'Escape' && clean) {
-      conceal()
+  (e) => {
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      modal().open ||
+      e.isComposing ||
+      e.target instanceof HTMLInputElement
+    )
+      return
+    if (e.key === 'Escape') {
+      if (film) cinematic()
+      else if (nodes) reset()
       return
     }
-    if (event.key.toLowerCase() === 'h' && !event.repeat) {
-      conceal()
+    if (e.key.toLowerCase() === 'h' && !e.repeat) {
+      cinematic()
       return
     }
-    if (!nodes) return
-    switch (event.key) {
+    if (film) return
+    if (!nodes) {
+      if (history.rows.length && ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) {
+        history.selected =
+          e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? history.rows.length - 1
+              : clamp(history.selected + (e.key === 'ArrowLeft' ? -1 : 1), 0, history.rows.length - 1)
+        refresh()
+        e.preventDefault()
+      }
+      return
+    }
+    switch (e.key) {
       case 'ArrowLeft':
         target.lon -= 0.16
         break
@@ -133,18 +245,29 @@ window.addEventListener(
       default:
         return
     }
-    event.preventDefault()
+    e.preventDefault()
   },
   { signal },
 )
 canvas.addEventListener(
   'wheel',
   (e) => {
-    if (!nodes || e.ctrlKey || e.metaKey || clean) return
+    if (!nodes || e.metaKey || film) return
     e.preventDefault()
-    zoom(Math.exp(clamp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0012), -0.35, 0.35)))
+    zoom(
+      Math.exp(clamp(-e.deltaY * (e.deltaMode ? 0.045 : e.ctrlKey ? 0.011 : 0.0016), -0.35, 0.35)),
+      e.clientX,
+      e.clientY,
+    )
   },
   { signal, passive: false },
+)
+canvas.addEventListener(
+  'dblclick',
+  () => {
+    if (nodes && !film) reset()
+  },
+  { signal },
 )
 const points = new Map<number, { x: number; y: number }>()
 let moved = false
@@ -155,11 +278,11 @@ function span() {
 canvas.addEventListener(
   'pointerdown',
   (e) => {
-    if (clean) {
-      conceal()
+    if (film) {
+      cinematic()
       return
     }
-    if (e.button !== 0) return
+    if (!nodes || e.button !== 0) return
     canvas.setPointerCapture(e.pointerId)
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     moved = points.size > 1
@@ -169,16 +292,20 @@ canvas.addEventListener(
 canvas.addEventListener(
   'pointermove',
   (e) => {
+    if (!nodes || film) return
     const prev = points.get(e.pointerId)
-    if (!prev) return
+    if (!prev) {
+      if (e.pointerType === 'mouse') survey.hover(e.clientX, e.clientY)
+      return
+    }
     const dx = e.clientX - prev.x,
       dy = e.clientY - prev.y
     if (!moved && Math.hypot(dx, dy) < 4) return
     moved = true
+    el('pointer').hidden = true
     const old = points.size > 1 ? span() : 0
     prev.x = e.clientX
     prev.y = e.clientY
-    if (!nodes) return
     if (old) {
       zoom(span() / old)
       return
@@ -190,11 +317,14 @@ canvas.addEventListener(
   },
   { signal },
 )
+canvas.addEventListener('pointerleave', () => (el('pointer').hidden = true), { signal })
 canvas.addEventListener(
   'pointerup',
   (e) => {
     if (!points.delete(e.pointerId) || moved) return
-    if (nodes) survey.select(survey.pick(e.clientX, e.clientY, e.pointerType === 'touch'), target)
+    const chosen = survey.pick(e.clientX, e.clientY, e.pointerType === 'touch')
+    survey.select(chosen, target)
+    el('pointer').hidden = true
   },
   { signal },
 )
@@ -206,7 +336,64 @@ canvas.addEventListener(
   },
   { signal },
 )
-window.addEventListener('resize', () => paths.render(), { signal })
+function point(e: PointerEvent) {
+  if (film) return
+  if (history.active) {
+    paths.seek(history, e.clientX)
+    refresh()
+  } else {
+    const tx = paths.select(e.clientX, e.clientY, e.pointerType === 'touch' ? 23 : 14)
+    chart.style.cursor = tx ? 'pointer' : ''
+    if (paths.hovered !== tx) {
+      paths.hovered = tx
+      refresh()
+    }
+  }
+}
+chart.addEventListener(
+  'wheel',
+  (e) => {
+    if (!history.active || !history.rows.length || film || e.metaKey) return
+    e.preventDefault()
+    paths.seek(history, e.clientX)
+    history.zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 0.065 : e.ctrlKey ? 0.016 : 0.0028), -0.5, 0.5)))
+    rangeUI(history)
+    refresh()
+  },
+  { signal, passive: false },
+)
+chart.addEventListener(
+  'dblclick',
+  () => {
+    if (!history.active || !history.rows.length || film) return
+    history.zoom(Infinity)
+    rangeUI(history)
+    refresh()
+  },
+  { signal },
+)
+chart.addEventListener('pointermove', point, { signal })
+chart.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (film) {
+      cinematic()
+      return
+    }
+    point(e)
+    if (history.active) chart.setPointerCapture(e.pointerId)
+    else if (paths.hovered) details('receipt', paths.hovered)
+  },
+  { signal },
+)
+chart.addEventListener(
+  'pointerleave',
+  () => {
+    paths.hovered = undefined
+    refresh()
+  },
+  { signal },
+)
 canvas.addEventListener(
   'webglcontextlost',
   (e) => {
@@ -224,10 +411,10 @@ canvas.addEventListener(
   },
   { signal },
 )
-
 function tick(t: number) {
   const dt = previous ? Math.min(0.1, (t - previous) / 1000) : 0.016
   previous = t
+  if (nodes && film && !motion.matches && !modal().open) survey.tour(t, target)
   if (world && !lost) {
     world.draw(
       t,
@@ -235,20 +422,26 @@ function tick(t: number) {
       target,
       nodes,
       motion.matches,
-      drift && (!nodes || clean) && !survey.chosen && !modal().open,
+      drift && (!nodes || film) && (!nodes || !survey.chosen) && !modal().open,
+      film,
     )
     survey.draw(world)
   }
-  paths.draw(t, !nodes, modal().open)
-  if (t - updated >= 300 || !updated) {
+  if (t - updated >= 240 || !updated) {
     updated = t
-    update(feed, paths.current)
-    if (nodes) void survey.refresh()
+    refresh()
+    if (nodes) {
+      void survey.refresh()
+      if (target.zoom > 1.46) void survey.zoomed()
+    }
     const warning =
-      !world || lost
-        ? '3D Earth unavailable. The transfer chart and country list still work.'
-        : world.state.warning
+      !world || lost ? '3D Earth unavailable. Charts and country totals still work.' : world.state.warning
     if (warning !== el('warning').textContent) el('warning').textContent = warning
+  }
+  if (!nodes) {
+    const old = paths.current
+    paths.draw(t, Date.now(), rows, feed.started, history, film, motion.matches)
+    if (old !== paths.current) refresh()
   }
   frame = requestAnimationFrame(tick)
 }
@@ -270,13 +463,14 @@ window.addEventListener(
   'offline',
   () => {
     feed.stop()
-    update(feed, paths.current)
+    refresh()
   },
   { signal },
 )
 function dispose() {
   cancelAnimationFrame(frame)
   controller.abort()
+  history.stop()
   feed.stop()
   feed.stats.clear()
   paths.reset()

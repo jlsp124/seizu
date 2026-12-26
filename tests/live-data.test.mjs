@@ -83,3 +83,22 @@ test('sort queue samples by time and omit incomplete days without losing genesis
   assert.equal(d[0].price, undefined)
   assert.equal(d[1].price, 5)
 })
+test('history zoom preserves the selected day and restores the entire range', async () => {
+  const { History } = await import('../src/live/history.ts')
+  const h = new History()
+  h.range = 'All'
+  h.full = h.rows = Array.from({ length: 50 }, (_, i) => ({ at: (i + 1) * 86400000, count: i }))
+  h.seek(0.4)
+  const selected = h.point
+  h.zoom(0.4)
+  assert.equal(h.rows.length, 20)
+  assert.equal(h.point, selected)
+  h.goTo(86400000)
+  assert.equal(h.rows.length, 50)
+  assert.equal(h.point.count, 0)
+  h.zoom(0.01)
+  assert.equal(h.rows.length, 7)
+  h.zoom(Infinity)
+  assert.equal(h.rows.length, 50)
+  assert.equal(h.peak, 49)
+})

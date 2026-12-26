@@ -1,5 +1,5 @@
 import { Price } from './price.ts'
-import { decode, WindowStats, type Source } from './transfers.ts'
+import { decode, WindowStats, type Source, type Block } from './transfers.ts'
 
 const providers = {
   blockchain: { url: 'wss://ws.blockchain.info/inv', subscribe: { op: 'unconfirmed_sub' } },
@@ -31,6 +31,7 @@ export class Stream {
   last = 0
   started = 0
   height?: number
+  blocks: Block[] = []
   changedAt = -Infinity
   price = new Price()
   blockAt?: number
@@ -135,9 +136,18 @@ export class Stream {
     socket.onmessage = ({ data }) => {
       if (session.socket !== socket || typeof data !== 'string') return
       const now = Date.now()
-      const { rows, height, blockTime, waiting, estimates, projected } = decode(key, data, now)
+      const { rows, height, blockTime, waiting, estimates, projected, blocks } = decode(key, data, now)
       if (key === 'mempool') {
         if (height) {
+          if (blocks?.length)
+            this.blocks = [
+              ...blocks,
+              ...this.blocks.filter(
+                (old) => old.height < height && !blocks.some((b) => b.height === old.height),
+              ),
+            ]
+              .sort((a, b) => b.height - a.height)
+              .slice(0, 8)
           this.block(height)
           if (blockTime) this.blockAt = blockTime * 1000
         }

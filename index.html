@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       name="description"
-      content="Watch Bitcoin transactions move through a live star chart and explore a separate survey of Bitcoin nodes."
+      content="Watch Bitcoin transactions move through a live star chart and explore Bitcoin history, current fees and the global node map."
     />
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-mono-latin.woff2" crossorigin />
@@ -15,24 +15,7 @@
   </head>
   <body>
     <canvas id="sky" aria-label="Live transfer sky and interactive Earth"></canvas>
-    <svg id="paths" width="100%" height="100%" aria-hidden="true">
-      <defs>
-        <radialGradient id="ice">
-          <stop stop-color="#ffffff" />
-          <stop offset=".09" stop-color="#a8d6ff" stop-opacity=".88" />
-          <stop offset=".24" stop-color="#78bdff" stop-opacity=".32" />
-          <stop offset="1" stop-color="#4589f4" stop-opacity="0" />
-        </radialGradient>
-        <radialGradient id="mint">
-          <stop stop-color="#ffffff" />
-          <stop offset=".09" stop-color="#b7ffdf" stop-opacity=".93" />
-          <stop offset=".24" stop-color="#68ffcf" stop-opacity=".32" />
-          <stop offset="1" stop-color="#52d7a1" stop-opacity="0" />
-        </radialGradient>
-      </defs>
-      <g id="ambient"></g>
-      <g id="focus"></g>
-    </svg>
+    <canvas id="paths" aria-hidden="true"></canvas>
     <svg id="pins" width="100%" height="100%" aria-hidden="true"></svg>
     <div id="app"></div>
     <dialog id="detail" aria-labelledby="heading"></dialog>

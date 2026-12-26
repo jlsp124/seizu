@@ -1,0 +1,144 @@
+@font-face {
+  font-family: Geist;
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: SeizuJP;
+  src: url('/fonts/seizu.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --mx: clamp(22px, 2.9vw, 64px);
+  --jade: #a4eacb;
+  --ice: #bad9f8;
+  --silver: #d4dddf;
+  --muted: #a1b2bb;
+  --line: #293436;
+  --rail: 80px;
+  background: #000;
+  color: var(--silver);
+  font:
+    400 14px/1.5 Geist,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+a {
+  color: inherit;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: none;
+}
+button:hover,
+a:hover {
+  color: var(--jade);
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.55;
+}
+dialog {
+  color: var(--silver);
+  border: 1px solid #38474a;
+  border-radius: 10px;
+  background: #090e10;
+  width: min(440px, calc(100% - 32px));
+  max-height: min(730px, 88dvh);
+  margin: auto;
+  padding: 0 24px 24px;
+  box-shadow: 0 24px 100px #000b;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #0007;
+}
+.heading,
+.row,
+.country {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  min-height: 44px;
+  font-size: 13px;
+  width: 100%;
+}
+.heading {
+  position: sticky;
+  top: 0;
+  background: #090e10;
+  min-height: 66px;
+  z-index: 1;
+}
+#close {
+  margin-right: -12px;
+}
+h1,
+h2,
+h3,
+strong {
+  font-weight: 460;
+}
+h1 {
+  margin-top: 20px;
+  font-size: 25px;
+  color: var(--jade);
+}
+h2 {
+  font-size: 17px;
+  color: white;
+}
+h3 {
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--jade);
+}
+dialog p {
+  line-height: 1.7;
+  font-size: 13px;
+  margin: 17px 0;
+  color: #b8c5c8;
+}
+dialog p:empty {
+  display: none;
+}
+dialog strong,
+.country span {
+  color: #ebf5ef;
+}
+dialog a {
+  text-underline-offset: 4px;
+  color: var(--ice);
+}

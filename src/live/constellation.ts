@@ -1,175 +1,381 @@
-import { btc, type Transfer } from './transfers.ts'
-import { clamp } from './world.ts'
+import { btc, utc, type Transfer } from './transfers.ts'
+import { dateOf, type History } from './history.ts'
 
-const ns = 'http://www.w3.org/2000/svg'
-const ratio = (tx: Transfer, i: number) => parseInt(tx.id.slice(i * 4, i * 4 + 4), 16) / 65535
-
-// Normalized path lengths let one bright head follow each Bezier smoothly.
-// The first leg converges before the outgoing legs. Nothing here encodes geography.
-function line(d: string, start: number, duration: number, blue: boolean) {
-  const style = `--delay:${start}ms;--duration:${duration}ms`
-  return `<g class="beam ${blue ? 'blue' : ''}" style="${style}">
-   <path d="${d}" class="thread" pathLength="1"/>
-   <path d="${d}" class="mist" pathLength="1"/>
-   <path d="${d}" class="trail" pathLength="1"/>
-   <path d="${d}" class="tip" pathLength="1"/>
-   </g>`
+const colors = ['#81baff', '#6ff3c4', '#ffc47b', '#bdc5d8']
+const band = (tx: Transfer) => (tx.rate === undefined ? 3 : tx.rate < 1 ? 0 : tx.rate < 5 ? 1 : 2)
+const bound = (n: number) => Math.max(0, Math.min(1, n))
+const coin = (n: bigint) => Number(n) / 1e8
+const dot = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => {
+  g.beginPath()
+  g.arc(x, y, r, 0, 2 * Math.PI)
+  g.fill()
 }
-function star(x: number, y: number, delay: number, source: boolean, scale = 1) {
-  return `<g transform="translate(${x} ${y}) scale(${scale})" class="spark ${source ? 'blue' : ''}" style="--arrival:${delay}ms">
-  <circle r="62" fill="url(#${source ? 'ice' : 'mint'})"/>
-  <path d="M-35 0 -3 -1 0 -24 2 -1 35 0 2 1 0 24 -2 1Z" fill="currentColor"/>
-  <circle class="wave" r="8"/><circle r="4.8" fill="white"/><circle r="8.5" stroke="currentColor" stroke-opacity=".45" stroke-width=".8" fill="none"/></g>`
+function flare(color: string) {
+  const img = document.createElement('canvas')
+  img.width = img.height = 128
+  const g = img.getContext('2d')!
+  const a = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  for (const [r, alpha] of [
+    [0, 'ff'],
+    [0.09, 'ff'],
+    [0.14, '99'],
+    [0.3, '35'],
+    [0.62, '0e'],
+    [1, '00'],
+  ] as const)
+    a.addColorStop(r, color + alpha)
+  g.fillStyle = a
+  g.fillRect(0, 0, 128, 128)
+  g.fillStyle = 'white'
+  dot(g, 64, 64, 4)
+  return img
 }
-
-function feature(tx: Transfer, w: number, h: number, noticeBottom: number) {
-  const n = tx.outputs.length
-  const mobile = w < 700
-  const top = Math.max(noticeBottom + 30, Math.min(h * 0.24, 224))
-  const sideLabels = w >= 530 && h < 660 && n > 1
-  const base = Math.max(top + 64, h * 0.617)
-  const center = (top + base) / 2
-  const left = w * (0.205 + 0.078 * ratio(tx, 0))
-  const right = w * (0.692 + 0.066 * ratio(tx, 1))
-  const y0 = center + (base - top) * 0.27 * (ratio(tx, 2) - 0.5)
-  const junction = (left + right) * 0.5 - w * 0.04
-  const jointY = center + (ratio(tx, 3) - 0.58) * Math.min(h * 0.11, 75)
-  const curve = (ratio(tx, 4) - 0.5) * h * 0.19
-  let stars = star(left, y0, 0, true)
-  let strokes = ''
-  const label = (x: number, y: number, text: string, anchor = 'middle') =>
-    `<text x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`
-  const sender = tx.sources === 1 ? '1 address' : tx.sources.toLocaleString('en-US') + ' addresses'
-  let captions = label(mobile ? Math.max(76, left) : left, y0 + 36, 'From ' + sender)
-  if (n > 1) {
-    strokes += line(
-      `M${left} ${y0} C${left + (junction - left) * 0.4} ${y0 + curve} ${junction - w * 0.115} ${jointY} ${junction} ${jointY}`,
-      230,
-      1310,
-      true,
-    )
-    stars += `<rect transform="translate(${junction} ${jointY}) rotate(45)" x="-4" y="-4" width="8" height="8" fill="#102224" stroke="#ceede6"/>`
-  }
-  tx.outputs.forEach((out, i) => {
-    const endpoint = right + (n === 1 ? 0 : (ratio(tx, i + 5) - 0.5) * w * 0.092)
-    const x = sideLabels ? Math.min(endpoint, w - (mobile ? 200 : 234)) : endpoint
-    const spread = Math.min(base - top, Math.max(h * 0.178, (n - 1) * 106))
-    const y =
-      n === 1 ? center + (ratio(tx, 5) - 0.5) * (base - top) * 0.64 : center + (i / (n - 1) - 0.5) * spread
-    const d =
-      n === 1
-        ? `M${left} ${y0} C${left + w * 0.15} ${y0 + curve} ${x - w * 0.18} ${y + curve * 0.83} ${x} ${y}`
-        : `M${junction} ${jointY} C${junction + (x - junction) * 0.47} ${jointY} ${x - (x - junction) * 0.39} ${y} ${x} ${y}`
-    const start = n === 1 ? 220 : 1530,
-      duration = n === 1 ? 3060 : 1730 + i * 60
-    strokes += line(d, start, duration, false)
-    stars += star(x, y, start + duration, false, 0.95)
-    const detail = btc(out.amount) + ' BTC' + (out.count > 1 ? ' total' : '')
-    const below = !sideLabels && (mobile || w - x < Math.max(194, detail.length * 9 + 36) || n === 1)
-    const room = detail.length * (mobile ? 3.75 : 4.35) + 8
-    captions += label(
-      below ? clamp(x, room, w - room) : x + 21,
-      below ? y + 33 : y + 5,
-      detail,
-      below ? 'middle' : 'start',
-    )
-  })
-  return strokes + stars + `<g class="captions">${captions}</g>`
-}
-
-// A dimmer, short-lived trace represents a separate observed transaction.
-// One stable angle per transaction avoids teleporting when the view changes.
-function background(tx: Transfer, w: number, h: number) {
-  const x = w * (0.09 + ratio(tx, 9) * 0.82),
-    y = h * (0.115 + ratio(tx, 10) * 0.505)
-  const scale = Math.min(w, h) * (0.075 + 0.075 * ratio(tx, 11))
-  const angle = (ratio(tx, 12) - 0.5) * 2.3,
-    dx = Math.cos(angle) * scale,
-    dy = Math.sin(angle) * scale
-  let markup = star(x - dx, y - dy, 0, true, 0.35)
-  const count = Math.min(tx.destinations, 3)
-  for (let i = 0; i < count; i++) {
-    const offset = (i - (count - 1) / 2) * scale * 0.48
-    const endX = x + dx - offset * Math.sin(angle),
-      endY = y + dy + offset * Math.cos(angle)
-    markup +=
-      line(`M${x - dx} ${y - dy} Q${x - dy * 0.42} ${y + dx * 0.42} ${endX} ${endY}`, 200, 2150, false) +
-      star(endX, endY, 2350, false, 0.3)
-  }
-  return markup
-}
-
+type Point = { x: number; y: number; tx: Transfer }
+const labels = ['10+', '1', '0.1', '0.01', '0.001', '0.0001', '0.00001', '100 sats', '10 sats', '≤1 sat']
 export class Constellation {
-  private stage = document.getElementById('focus')!
-  private secondary = document.getElementById('ambient')!
+  private canvas = document.querySelector<HTMLCanvasElement>('#paths')!
+  private g = this.canvas.getContext('2d')!
+  private w = 0
+  private h = 0
+  private dpr = 0
+  private field: Point[] = []
+  private sprites = colors.map(flare)
   private last = 0
-  private minorAt = 0
-  private visible = true
-  private next?: Transfer
-  private timer?: number
-  current?: Transfer
-  onFocus: (tx: Transfer | undefined) => void
-  constructor(onFocus: (tx: Transfer | undefined) => void) {
-    this.onFocus = onFocus
-  }
-  accept(tx: Transfer, reduced: boolean) {
-    if (!this.visible) return
-    this.next = tx
-    const now = performance.now()
-    if (
-      !reduced &&
-      innerWidth >= 700 &&
-      now - this.minorAt > 850 &&
-      this.current &&
-      now - this.last < 4100
-    ) {
-      this.minorAt = now
-      const group = document.createElementNS(ns, 'g')
-      group.classList.add('minor')
-      group.innerHTML = background(tx, innerWidth, innerHeight)
-      this.secondary.append(group)
-      group.addEventListener('animationend', (e) => {
-        if (e.target === group) group.remove()
-      })
-      if (this.secondary.childElementCount > 6) this.secondary.firstElementChild?.remove()
-    }
-  }
-  draw(t: number, active: boolean, held: boolean) {
-    this.visible = active
-    if (!active) return
-    if (held) return
-    if (!this.current || t - this.last >= 5500) {
-      if (this.next && Date.now() - this.next.received < 6500) {
-        this.current = this.next
-        this.next = undefined
-        this.last = t
-        this.onFocus(this.current)
-        this.render()
-      } else if (this.current && t - this.last > 12500) this.reset()
-    }
-  }
-  render() {
-    if (!this.current) return
-    clearTimeout(this.timer)
-    const group = document.createElementNS(ns, 'g')
-    group.classList.add('feature')
-    // Reserve the actual notice height, including its two timestamps on wide screens.
-    const edge = document.getElementById('receipt')!.getBoundingClientRect().bottom
-    group.innerHTML = feature(this.current, innerWidth, innerHeight, edge)
-    const old = this.stage.lastElementChild
-    this.stage.replaceChildren()
-    if (old) {
-      old.classList.add('retire')
-      this.stage.append(old)
-      this.timer = window.setTimeout(() => old.remove(), 450)
-    }
-    this.stage.append(group)
+  private pickedAt = 0
+  private key = ''
+  private tour = 0
+  private offset = 0
+  private width = 1
+  focus?: Transfer
+  hovered?: Transfer
+  get current() {
+    return this.hovered ?? this.focus
   }
   reset() {
-    clearTimeout(this.timer)
-    this.current = this.next = undefined
-    this.stage.replaceChildren()
-    this.secondary.replaceChildren()
-    this.onFocus(undefined)
+    this.focus = this.hovered = undefined
+    this.field.length = 0
+    this.last = this.tour = this.pickedAt = 0
+    this.key = ''
+  }
+  select(x: number, y: number, hit = 13) {
+    const rect = this.canvas.getBoundingClientRect()
+    let best: Transfer | undefined
+    for (const p of this.field) {
+      const d = Math.hypot(x - p.x - rect.left, y - p.y - rect.top)
+      if (d < hit) {
+        best = p.tx
+        hit = d
+      }
+    }
+    return best
+  }
+  seek(h: History, x: number) {
+    h.seek(bound((x - this.canvas.getBoundingClientRect().left - this.offset) / this.width))
+  }
+  private resize() {
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight,
+      d = Math.min(2, devicePixelRatio)
+    if (w === this.w && h === this.h && d === this.dpr) return
+    this.w = w
+    this.h = h
+    this.dpr = d
+    this.canvas.width = Math.round(w * d)
+    this.canvas.height = Math.round(h * d)
+    this.g.setTransform(d, 0, 0, d, 0, 0)
+    this.key = ''
+  }
+  draw(
+    t: number,
+    now: number,
+    rows: Transfer[],
+    start: number,
+    h: History,
+    film: boolean,
+    reduced: boolean,
+  ) {
+    if (t - this.last < (reduced ? 180 : 25)) return
+    this.last = t
+    this.resize()
+    if (this.w < 1 || this.h < 1) return
+    const g = this.g
+    if (h.active && film && h.rows.length && !reduced) {
+      if (!this.tour) this.tour = t
+      h.seek(((t - this.tour) / 90000) % 1)
+    }
+    const key = h.active
+      ? h.rows[0]?.at +
+        ':' +
+        h.range +
+        ':' +
+        h.confirmed +
+        ':' +
+        h.selected +
+        ':' +
+        h.rows.length +
+        ':' +
+        film
+      : ''
+    if (key && key === this.key) return
+    this.key = key
+    g.clearRect(0, 0, this.w, this.h)
+    g.font = `${this.w < 580 ? 10 : 11}px Geist,monospace`
+    g.textBaseline = 'middle'
+    this.field.length = 0
+    if (h.active) {
+      if (h.rows.length) this.chart(h)
+      return
+    }
+    if (!rows.includes(this.hovered!)) this.hovered = undefined
+    if (!rows.includes(this.focus!) || t - this.pickedAt > (film ? 7800 : 5300)) {
+      let featured: Transfer | undefined
+      for (const tx of rows) {
+        if (!tx.value || tx === this.focus || now - tx.received > 10000) continue
+        if (!featured || featured.value < tx.value) featured = tx
+      }
+      this.focus = featured ?? rows.findLast((r) => r.value > 0n) ?? rows.at(-1)
+      this.pickedAt = t
+    }
+    if (film) this.flight(t, now, rows, reduced)
+    else this.scatter(now, rows, Math.min(h.duration, Math.max(6000, now - start)), reduced)
+  }
+  private star(x: number, y: number, size: number, code: number, shine = 1) {
+    const g = this.g
+    g.globalAlpha = shine
+    g.drawImage(this.sprites[code], x - size, y - size, size * 2, size * 2)
+    g.globalAlpha = 1
+  }
+  private grid(values: string[], a: number, b: number, top: number, bottom: number) {
+    const g = this.g
+    g.lineWidth = 1
+    g.textAlign = 'right'
+    g.setLineDash([2, 6])
+    g.strokeStyle = '#b2d5e838'
+    for (let i = 0; i < values.length; i++) {
+      if (
+        i > 0 &&
+        i < values.length - 1 &&
+        ((bottom - top) / (values.length - 1) < 12
+          ? i % 3
+          : (bottom - top) / (values.length - 1) < 19 && (i % 2 || i === values.length - 2))
+      )
+        continue
+      const y = top + ((bottom - top) * i) / (values.length - 1)
+      g.fillStyle = '#a5b8c6'
+      g.fillText(values[i], a - 14, y)
+      g.beginPath()
+      g.moveTo(a, y)
+      g.lineTo(b, y)
+      g.stroke()
+    }
+    g.setLineDash([])
+  }
+  private scatter(now: number, rows: Transfer[], span: number, reduced: boolean) {
+    const g = this.g,
+      phone = this.w < 580
+    const a = phone ? 66 : 92,
+      b = this.w - (phone ? 14 : 30),
+      top = 18,
+      bottom = this.h - 36
+    this.grid(labels, a, b, top, bottom)
+    const n = phone ? 2 : 5
+    for (let i = 0; i <= n; i++) {
+      const x = a + ((b - a) * i) / n
+      g.textAlign = 'center'
+      g.fillStyle = i === n ? '#9aeed3' : '#a6b9c5'
+      const sec = Math.round((span * (1 - i / n)) / 1000)
+      g.fillText(i === n ? 'Now' : sec >= 60 && !(sec % 60) ? sec / 60 + 'm' : sec + 's', x, bottom + 25)
+    }
+    g.strokeStyle = '#87ffe133'
+    g.beginPath()
+    g.moveTo(b, top - 6)
+    g.lineTo(b, bottom + 5)
+    g.stroke()
+    let pin: Point | undefined
+    const density = Math.min(1, Math.sqrt(460 / Math.max(1, rows.length)))
+    for (const tx of rows) {
+      const age = now - tx.received
+      if (age >= span) continue
+      const x = b - ((b - a) * age) / span
+      const amount = coin(tx.value)
+      const level = bound((1 - Math.log10(Math.max(0.00000001, amount))) / 9)
+      const y = top + level * (bottom - top)
+      const p = { x, y, tx }
+      this.field.push(p)
+      const pulse = reduced ? 0 : Math.exp(-age / 660)
+      const size = (phone ? 9 : 12) + (1 - level) * 24
+      this.star(
+        x,
+        y,
+        size * (0.52 + 0.48 * density) * (1 + pulse),
+        band(tx),
+        tx.value ? 0.62 + 0.38 * density : 0.38,
+      )
+      if (pulse > 0.14) {
+        g.strokeStyle = colors[band(tx)]
+        g.globalAlpha = pulse * 0.55
+        g.beginPath()
+        g.moveTo(x, y)
+        g.lineTo(b + 8, y)
+        g.stroke()
+        g.globalAlpha = 1
+      }
+      if (this.current === tx) pin = p
+    }
+    if (pin) {
+      const { x, y, tx } = pin
+      const color = colors[band(tx)]
+      g.strokeStyle = color
+      g.lineWidth = 1
+      g.beginPath()
+      g.arc(x, y, 10, 0, Math.PI * 2)
+      g.stroke()
+      const sign = x > (a + b) * 0.5 ? -1 : 1
+      const text = btc(tx.value) + ' BTC'
+      g.textAlign = sign > 0 ? 'left' : 'right'
+      const width = g.measureText(text).width
+      const labelX = x + sign * 19
+      g.fillStyle = '#040b12ed'
+      g.fillRect(labelX - 5 - (sign < 0 ? width : 0), y - 11, width + 10, 22)
+      g.fillStyle = color
+      g.fillText(text, labelX, y)
+    }
+  }
+  private chart(h: History) {
+    const g = this.g,
+      rows = h.rows,
+      phone = this.w < 580
+    const a = (this.offset = phone ? 60 : 88),
+      b = this.w - 15,
+      top = 18,
+      bottom = this.h - 35
+    this.width = b - a
+    const first = rows[0].at,
+      last = h.last.at
+    const max = Math.max(1, h.peak) * 1.04
+    const x = (stamp: number) => a + ((stamp - first) / (last - first)) * (b - a)
+    const y = (amount: number) => bottom - ((bottom - top) * amount) / max
+    const format = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+    this.grid(
+      [1, 0.75, 0.5, 0.25, 0].map((n) => format.format(n * max)),
+      a,
+      b,
+      top,
+      bottom,
+    )
+    const n = phone ? 2 : 5
+    g.fillStyle = '#adbdc9'
+    for (let i = 0; i <= n; i++) {
+      const at = first + ((last - first) * i) / n
+      g.textAlign = i === n ? 'right' : i === 0 ? 'left' : 'center'
+      g.fillText(
+        last - first > 31536000000
+          ? dateOf(at).slice(0, 4)
+          : last - first > 86400000
+            ? dateOf(at).slice(5)
+            : utc(at).slice(0, 5),
+        x(at),
+        bottom + 24,
+      )
+    }
+    const color = h.confirmed ? '#93d1ff' : '#89f2c9'
+    const line = new Path2D()
+    for (const r of rows) line.lineTo(x(r.at), y(r.count))
+    g.strokeStyle = color
+    g.lineWidth = 1.25
+    g.stroke(line)
+    line.lineTo(b, bottom)
+    line.lineTo(a, bottom)
+    line.closePath()
+    const fill = g.createLinearGradient(0, top, 0, bottom)
+    fill.addColorStop(0, color + '50')
+    fill.addColorStop(1, color + '03')
+    g.fillStyle = fill
+    g.fill(line)
+    for (const r of rows)
+      this.star(
+        x(r.at),
+        y(r.count),
+        Math.max(3, Math.min(12, (this.width * 4) / rows.length)),
+        h.confirmed ? 0 : 1,
+        0.7,
+      )
+    const pos = x(h.point.at)
+    g.strokeStyle = '#d4fff3a6'
+    g.beginPath()
+    g.moveTo(pos, top)
+    g.lineTo(pos, bottom)
+    g.stroke()
+    this.star(pos, y(h.point.count), 49, h.confirmed ? 0 : 1)
+  }
+  // Time runs left along the limb. Only the highlighted transaction branches,
+  // and every branch terminates at an actual destination or a labelled group.
+  private flight(t: number, now: number, rows: Transfer[], reduced: boolean) {
+    const g = this.g,
+      w = this.w,
+      h = this.h,
+      small = w < 650
+    const elapsed = reduced ? 7000 : t - this.pickedAt
+    const tx = this.current
+    const alpha = bound(elapsed / 850) * bound((7800 - elapsed) / 650)
+    const r = Math.max(1, rows.length / 650)
+    for (const row of rows) {
+      const step = (now - row.received) / 32000
+      if (step > 1) continue
+      const level = bound((Math.log10(Math.max(0.00001, coin(row.value))) + 5) / 6)
+      const x = (1 - step) * w
+      const y = h * (0.76 - 0.62 * level + 0.39 * (step - 0.5) ** 2)
+      this.star(x, y, (18 + level * 30) / Math.sqrt(r), band(row), tx ? 0.38 : 0.85)
+    }
+    if (!tx) return
+    const x = w * (small ? 0.19 : 0.28),
+      y = h * 0.5
+    g.textAlign = 'center'
+    g.font = `500 ${small ? 11 : 14}px Geist,monospace`
+    g.fillStyle = '#fff'
+    g.shadowColor = '#000'
+    g.shadowBlur = 6
+    g.fillText(tx.value ? 'Sent' : 'No new destination', x, y + 40)
+    this.star(x, y, 104, band(tx), alpha)
+    for (const [i, part] of tx.outputs.entries()) {
+      const v = (i + 0.5) / tx.outputs.length - 0.5
+      const endX = w * (small ? 0.74 : 0.72) - w * v * v * 0.36,
+        endY = y + v * (h - 64)
+      const bend = Math.sign(v || -1) * Math.min(90, h * 0.22)
+      const pos = (k: number) => [
+        x + (endX - x) * k,
+        y + (endY - y) * k + bend * Math.sin(Math.PI * k) * 0.55,
+      ]
+      const progress = bound((elapsed - 250 - i * 190) / 2750)
+      const head = 1 - (1 - progress) ** 2
+      const grad = g.createLinearGradient(x, y, endX, endY)
+      grad.addColorStop(0, '#b3dcff4a')
+      grad.addColorStop(head, '#a3ffdc')
+      grad.addColorStop(1, '#8eeec860')
+      g.globalAlpha = alpha
+      g.strokeStyle = grad
+      g.lineWidth = 1.4
+      g.beginPath()
+      for (let j = 0; j <= 80; j++) {
+        const [a, b] = pos((j / 80) * head)
+        g.lineTo(a, b)
+      }
+      g.stroke()
+      const [u, z] = pos(head)
+      this.star(u, z, 42 + 26 * progress, 1, alpha)
+      if (progress > 0.68) {
+        g.globalAlpha = alpha * bound((progress - 0.68) / 0.32)
+        g.fillStyle = '#dbfff5'
+        g.fillText(btc(part.amount) + ' BTC', endX, endY + 24)
+        g.fillStyle = '#bbd8cd'
+        g.fillText(
+          part.count > 1 ? part.count + ' destinations' : (part.label ?? 'Destination ' + (i + 1)),
+          endX,
+          endY + 42,
+        )
+        g.globalAlpha = 1
+      }
+    }
+    g.shadowBlur = 0
   }
 }
