@@ -1,3 +1,16 @@
+# Local live view · 26 December 2026 UTC
+
+[Open live view](http://127.0.0.1:7170/) · [Commands](../README.md) · [Feed details](SOURCES.md)
+
+Local branch `live-observatory` after owner feedback. The published replay and all original instructions are unchanged. The new entry opens directly on live unconfirmed transfers. There is no replay worker, archive request, timeline or saved session in this build. BTC totals count transfers to different destinations over 30 seconds. Returning change at the original address produces no second branch. New change addresses remain indistinguishable.
+
+- `npm.cmd run build` passed. 14 production files, 1,998,904 bytes in total, with no additional dependencies. `npm.cmd run preview -- --strictPort` serves the local site and node survey on 7170. `npm.cmd test` passed 14 tests, including exact 10 BTC net flow from a 50 BTC input with a 40 BTC direct return, two-source deduplication, expiry, fees, grouping and invalid messages.
+- `npm.cmd run review` passed with controlled inputs isolated to Chrome tests. Verified one visible branch, moving and reduced-motion versions, clean display, country controls, no archive requests or persistent browser data. Tested 12 destinations at nine viewport sizes from 320 × 568 through 1440 × 900. A collision between the notice and the top branch was corrected. Inspected the desktop and emulated phone views, the dialog, node map and a short landscape viewport.
+- `npm.cmd run review:live` passed with both real feeds, latest survey, network interruption, reconnection and last receipt time. A 240-frame desktop sample averaged 56 fps with a 23 ms 95th percentile frame interval on this laptop. Eight of nine recent transactions had both timestamps at the sample point. That one sample does not establish coverage. The observed survey dated 26 Dec 2026 00:26:13 UTC reported 23,717 reachable nodes with 6,872 located across 97 regions.
+- Limits include differing feed clocks, no node-level transaction arrival locations, no basis for sender geolocation or wallet identity, no confirmation follow-up and no multi-hour live test. Browser tests used installed Chrome with mobile emulation. Original code license pending.
+
+---
+
 # Seizu review log · 26 December 2026 UTC
 
 [Public site](https://jlsp124.github.io/seizu/) · [First payment](https://jlsp124.github.io/seizu/#first-transfer) · [Local preview](http://127.0.0.1:7170/) · [Run instructions and coverage](../README.md) · [Credits and terms](SOURCES.md)
