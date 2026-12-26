@@ -1,6 +1,12 @@
 # Review A · 25 December 2026
 
-The original 11 documents remain unchanged from root commit `28bdf9c`. The private repository uses `main`. This build stays on loopback.
+The original 11 documents remain unchanged from root commit `28bdf9c`. Development and the first review ran on loopback. The repository is now public, with source on `main` and the static build on `gh-pages`.
+
+## GitHub Pages
+
+[Open Seizu](https://jlsp124.github.io/seizu/) or [start at block 169](https://jlsp124.github.io/seizu/#first-transfer). The public release uses `npm run build:pages` and the root of the `gh-pages` branch. Publish the contents of `.work/site/seizu/` to that branch when updating the site. Pushing only to `main` leaves the live build unchanged.
+
+The [first Pages deployment](https://github.com/jlsp124/seizu/actions/runs/51867864559) passed. Signed-out Chrome loaded the HTTPS site and the direct shortcut at 1440 × 900 and an emulated 390 × 844. Both views loaded the local assets, archive and notices, and passed the 169 → 170 → 169 replay. The original code license decision remains open.
 
 ## Acceptance checks
 
