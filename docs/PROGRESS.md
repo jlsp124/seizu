@@ -1,50 +1,43 @@
-# Review A · 25 December 2026
+# Seizu review log · 26 December 2026 UTC
 
-The original 11 documents remain unchanged from root commit `28bdf9c`. Development and the first review ran on loopback. The repository is now public, with source on `main` and the static build on `gh-pages`.
+[Public site](https://jlsp124.github.io/seizu/) · [First payment](https://jlsp124.github.io/seizu/#first-transfer) · [Local preview](http://127.0.0.1:7170/) · [Run instructions and coverage](../README.md) · [Credits and terms](SOURCES.md)
 
-## GitHub Pages
+The original 11 documents remain unchanged from root commit `28bdf9c`. [Review A](https://github.com/jlsp124/seizu/blob/34db445/docs/PROGRESS.md) records the first install, measurements and deployment. The owner's follow-up authorized public hosting, a cloudless blue and green Earth, visible nodes, 星図, plain language, time navigation, motion at 25× and Live.
 
-[Open Seizu](https://jlsp124.github.io/seizu/) or [start at block 169](https://jlsp124.github.io/seizu/#first-transfer). The public release uses `npm run build:pages` and the root of the `gh-pages` branch. Publish the contents of `.work/site/seizu/` to that branch when updating the site. Pushing only to `main` leaves the live build unchanged.
+## What changed
 
-The [first Pages deployment](https://github.com/jlsp124/seizu/actions/runs/51867864559) passed. Signed-out Chrome loaded the HTTPS site and the direct shortcut at 1440 × 900 and an emulated 390 × 844. Both views loaded the local assets, archive and notices, and passed the 169 → 170 → 169 replay. The original code license decision remains open.
+- [Earth](review/earth.jpg) · [detail](review/earth-detail.jpg) · [clean display](review/display.jpg) · [phone](review/phone-earth.jpg). The dated map groups reachable computers by country. The globe and node data stay independent of historical payments. One orbit tracks 100 blocks.
+- [Cosmos](review/cosmos.jpg) · [169](review/169.jpg) · [170](review/170.jpg) · [phone](review/phone-transfer.jpg) · [Ledger](review/ledger.jpg) · [silent recording](review/interaction.webm). A star marks a destination. Value travels through a transaction junction. Successive payments branch off in different directions. The ledger supplies each individual payment in a block.
+- From the block menu, try 169 versus 170, or 545 versus 546. Zoom into a timeline group to separate events. A saved block stays in local browser storage. Live pauses replay until you return.
 
-## Acceptance checks
+## Results on Windows
 
-| Review A check | Result | Evidence |
-| --- | --- | --- |
-| Install and build | Pass | Node 24.22.1, `npm.cmd ci --no-audit --no-fund`, `npm.cmd run build`, `npm.cmd run preview -- --strictPort`. npm reported an install-script policy warning for Sharp. Its packaged native binary worked for asset preparation and capture. |
-| Runtime offline | Pass | `npm.cmd run review` checked the loopback-only cold load and both local fonts, then disabled networking in the browser and observed every consecutive height from 0 to 170 at the 25 blocks/s setting. No unexpected console warnings, errors or failed requests. |
-| Earth | Pass | [Overview](review/earth.jpg), [detail](review/earth-detail.jpg), [display](review/display.jpg). Inspected the rim, relief, cloud contrast and night emission after orbit and zoom. No visible seam in inspected views. Analytic sphere and separate maps in GLSL, no Blender dependency. |
-| Controls and camera | Pass | [Silent 17.56 s walkthrough](review/interaction.webm), [Cosmos](review/cosmos.jpg). Tested orbit, zoom, interruption, switching back, retained height, keyboard list selection, play, step, date jump, scrub, H, Escape, touch recovery and reduced motion. The interrupted intro ended within 550 ms of the first Earth frame. Reload skipped it. |
-| Responsive UI | Pass in emulation | [390 × 844 Earth](review/phone-earth.jpg) and [transfer](review/phone-transfer.jpg). Chrome touch injection verified pinch and tapping. Both outputs and the undo button fit. Desktop tested at 1440 × 900. |
-| Chain state | Pass | `npm.cmd run prepare:data`, `npm.cmd test`. Verified 171 linked headers, transaction roots and the pack checksum. Checked genesis exclusion, reward maturity, 171 checkpoint seeks, out-of-range requests, irregular-time test fixture and 20 exact undo cycles against a direct seek. [169](review/169.jpg), [170](review/170.jpg), [Ledger](review/ledger.jpg). |
-| Source separation | Pass | Mainnet facts from Blockstream with Blockchain.com cross-checks at heights 0, 9, 169 and 170. No consensus validation or identity claims. Reference-only imagery, no simulated network observations. [Provenance](SOURCES.md). |
-| Failure handling | Pass | `npm.cmd run review:recovery` verified retry after a missing pack, active Ledger during simulated graphics loss, restored WebGL and a static fallback when WebGL2 is absent. |
+| Check | Evidence |
+| --- | --- |
+| Data | `npm.cmd run prepare:data` verified 1,000 contiguous headers and transaction roots, including heights 171–305 from mempool.space after a Blockstream rate limit. Independent checks at 0, 9, 169, 170, 546 and 999. 526,377 bytes for the block pack. No full chain sync or full consensus validation. |
+| Correctness | `npm.cmd test` passed nine tests. Full reconstruction, randomized seek order, 20 first-payment undo cycles, undo for every payment block, filter edges, search, totals, snapshot arithmetic, irregular dates, replacement tips and invalid responses. A simulated 15-year test clock exercises window and tick arithmetic only. |
+| Playback | `npm.cmd run build` and `npm.cmd run review` passed against the running production preview on 7170. Chrome observed every consecutive height 0–999 in 40.85 s offline at 25×. Two moving payment heads, orbit and payment notice checked in the browser. All three fonts loaded. No unexpected network requests or console errors. |
+| Controls | Desktop at 1440 × 900 and emulated touch at 390 × 844. Tested orbit, zoom, pinch, camera reversal, selection, keyboard list, rewind, jump by date, scrub, reduced motion and clean display. Recorded intro interruption at 348 ms and repeat skip within 1 ms. |
+| Exploration | `npm.cmd run review:features -- --live` passed. Country selection, saved block reload, comparison, window stepping and grouped zoom, Ledger lookup, multi-payment selection, filters, pre-creation view and ordered completion of rapid seeks. Latest observed block 981,618. A forced disconnect kept the last observation visible. Reconnection and return to block 496 passed. Live uses mempool.space, after testing a rate-limited alternative. Omit `-- --live` to run locally without internet. |
+| Fallback | `npm.cmd run review:recovery` passed. Retried a missing pack, kept Ledger usable during simulated graphics loss, restored WebGL and loaded a static fallback with WebGL disabled. |
+| Display | `npm.cmd run review:display` passed. Simulated slow frames reduced the buffer from 1,440 to 1,209 pixels wide. Playback paused at 173 upon simulated tab hiding and resumed. After 60 seconds of drift at 999, collected main-thread JS heap went from 5.67 to 5.97 MB. This short test excludes GPU and worker memory. |
+| Publication | Source `3468284` and [Pages build](https://github.com/jlsp124/seizu/actions/runs/51873429335) `76da8f9`. Build with `npm.cmd run build:pages` and publish only the contents of `.work/site/seizu/` at the root of `gh-pages`. The source branch alone does not update Pages. The deployment passed. The anonymous HTTPS index matched the local Pages build byte for byte. Signed-out Chrome verified the archive, fonts, local notices and 169 → 170 → 169 from the public desktop and phone links. Public Live also retrieved block 981,618 and a transaction sample. |
 
-## Measurements
+## Performance and disk
 
-Windows, AMD Ryzen AI 7 445 with Radeon 840M, ANGLE D3D11, headless Chrome 159.0.8154.108, 1440 × 900 at device pixel ratio 1. Each row samples 120 consecutive animation frame intervals during a settled view. These are browser timings on this laptop, not GPU timer queries or a long-session benchmark.
+AMD Ryzen AI 7 445 with Radeon 840M, ANGLE D3D11, headless Chrome 159.0.8154.108, 1440 × 900 at device pixel ratio 1. In one cold run, page load took 957 ms, Earth first drew at 1,345 ms, the archive was ready at 1,701 ms and the opening settled at 3,999 ms. 15 local responses contained 2,661,117 decoded bytes. Browser storage usage was zero before bookmarking. The app has no persistent data cache and no Cache Storage entries.
 
-| View | Mean fps | Median interval | 95th percentile |
+| View, 120 frame intervals each | Mean fps | Median | 95th percentile |
 | --- | ---: | ---: | ---: |
 | Earth | 60.0 | 16.7 ms | 17.2 ms |
-| Cosmos | 60.1 | 16.7 ms | 18.0 ms |
-| Block 170 with inspector | 57.6 | 16.7 ms | 18.5 ms |
+| Cosmos | 60.0 | 16.7 ms | 17.5 ms |
+| First payment | 60.0 | 16.7 ms | 17.7 ms |
 
-A fresh browser context received 6,268,929 bytes across 17 local responses including the 4K upgrade. The load event fired at 643 ms, first Earth render at 973 ms, archive ready at 1,040 ms and opening settled at 3,696 ms. No service worker or persistent app cache. Browser storage estimate was 0 bytes and Cache Storage had no entries. The tab uses a session flag for the opening. Browser HTTP cache and GPU allocations were not measured.
+Working tree including Git and dependencies measured about 196 MiB. Production build 2.61 MiB, bundled public files 2.00 MiB, review media 8.92 MiB, dependencies 149.34 MiB, ignored preparation and review work 8.57 MiB, Git 23.80 MiB.
 
-| Local disk use | Decimal MB |
-| --- | ---: |
-| Production build including fallback | 6.36 |
-| Bundled maps, fonts, notices and data in public | 5.77 |
-| Review captures outside the build | 9.63 |
-| Installed dependencies | 151.43 |
-| Ignored raw block inputs, measurement and optional recording helper | 4.33 |
-| Whole project including Git and all of the above | ~193 |
+## Limits and decisions
 
-## Remaining decisions and limits
-
-- First creative review covers Earth and Cosmos styling, camera timing and the readability of the 50 → 10 + 40 BTC transfer alongside the separate reward.
-- MIT for original code awaits owner confirmation before release. Keep asset credits and terms separate.
-- Milestone B and later work remains paused. The archive ends at 170, the installation is silent and the view stays still without input. No live feed, historic geographic network layer, attribution research or price data.
-- Physical phones, Safari, Firefox, multi-hour operation, screen readers, multi-monitor scaling and battery consumption remain untested.
+- Coverage ends at 999. The country snapshot has no historical or individual node positions. Single-source Live samples do not measure propagation or total network throughput.
+- No price series, verified historical mining estimates or mining-pool attributions in this release. The early archive has no evidence for those comparisons. The app stays silent without cleared effects.
+- The original code license remains pending owner confirmation. MIT is recommended. Asset terms are separate.
+- Physical phones, screen readers, Safari, Firefox, mixed-monitor scaling, battery life and multi-hour operation remain untested.
