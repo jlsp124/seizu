@@ -1,6 +1,7 @@
+import { historyURL, samples, type Sample } from './series.ts'
 export const ranges = ['30s', '5m', '1h', '24h', '7d', '30d', '1y', 'All'] as const
 export type Range = (typeof ranges)[number]
-export type Sample = { at: number; count: number; price?: number }
+export type { Sample } from './series.ts'
 const days: Partial<Record<Range, number>> = { '1h': 1 / 24, '24h': 1, '7d': 7, '30d': 30, '1y': 365 }
 export const dateOf = (at: number) => new Date(at).toISOString().slice(0, 10)
 export const dateTime = (at: number, day: boolean) =>
@@ -91,11 +92,15 @@ export class History {
             ? '1m'
             : range.toLowerCase()
     try {
-      const r = await fetch('/api/history/' + key, {
+      const hosted = import.meta.env.MODE === 'pages'
+      const r = await fetch(hosted ? historyURL(key) : '/api/history/' + key, {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
         signal: AbortSignal.any([req.signal, AbortSignal.timeout(18500)]),
       })
       if (!r.ok) throw Error()
-      const points: Sample[] = await r.json()
+      const data = await r.json()
+      const points: Sample[] = hosted ? samples(data, confirmed, Date.now()) : data
       if (req.signal.aborted) return
       const n = days[range]
       const rows = n ? points.filter((p) => p.at > points.at(-1)!.at - 86400000 * n) : points

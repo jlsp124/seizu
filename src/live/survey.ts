@@ -18,6 +18,8 @@ type Areas = {
   sample: number
   places: { lat: number; lon: number; country: string; count: number; name: string }[]
 }
+const hosted = import.meta.env.MODE === 'pages'
+const surveyURL = (name: string) => (hosted ? import.meta.env.BASE_URL + name + '.json' : '/api/' + name)
 const rad = Math.PI / 180
 const el = (id: string) => document.getElementById(id)!
 const digits = (n: number) => n.toLocaleString('en-US')
@@ -44,7 +46,7 @@ export class Survey {
     if (this.request || this.expires > Date.now()) return
     this.request = new AbortController()
     try {
-      const response = await fetch('/api/node-survey', {
+      const response = await fetch(surveyURL('node-survey'), {
         cache: 'no-store',
         signal: AbortSignal.any([this.request.signal, AbortSignal.timeout(32000)]),
       })
@@ -55,12 +57,12 @@ export class Survey {
       this.last = this.data
       this.data = data
       this.chosen = data.regions.find((r) => r.code === this.chosen?.code)
-      this.expires = Date.now() + 60000
+      this.expires = Date.now() + (hosted ? 300000 : 60000)
       this.makePins()
       this.list()
     } catch {
       this.failed = true
-      this.expires = Date.now() + 60000
+      this.expires = Date.now() + (hosted ? 300000 : 60000)
     } finally {
       this.request = undefined
       this.caption()
@@ -71,7 +73,8 @@ export class Survey {
     this.areaRequest = new AbortController()
     el('areaKey').textContent = 'Checking regional sample…'
     try {
-      const res = await fetch('/api/areas', {
+      const res = await fetch(surveyURL('areas'), {
+        cache: 'no-store',
         signal: AbortSignal.any([this.areaRequest.signal, AbortSignal.timeout(18000)]),
       })
       if (!res.ok) throw Error()
@@ -143,12 +146,12 @@ export class Survey {
         ? 'Checked ' + utc(d.at)
         : new Date(d.at).toISOString().slice(0, 10) + ' ' + utc(d.at)
     el('survey').innerHTML =
-      `<small>${d.live && !this.failed ? 'BTC Nodes · Live' : 'Last survey'}<br>${at} UTC</small><strong>${digits(d.total)} nodes</strong><span>${digits(d.mapped)} mapped · ${d.regions.length} countries</span>`
+      `<small>${d.live && !this.failed ? 'BTC Nodes · Live' : hosted ? 'BTC Nodes · Snapshot' : 'Last survey'}<br>${at} UTC</small><strong>${digits(d.total)} nodes</strong><span>${digits(d.mapped)} mapped · ${d.regions.length} countries</span>`
     const place = el('place')
     place.hidden = !r
     if (!r) return
     const prev = this.last?.regions.find((p) => p.code === r.code)
-    const delta = prev && d.live && this.last?.live ? r.count - prev.count : undefined
+    const delta = prev && this.last && this.last.at < d.at ? r.count - prev.count : undefined
     const change = delta !== undefined ? ' · ' + (delta > 0 ? '+' : '') + delta + ' since last check' : ''
     const spots = this.areas?.places.filter((a) => a.country === r.code && a.name).slice(0, 2) ?? []
     const regional = this.area
@@ -222,6 +225,7 @@ export class Survey {
         ? 'Blue · Areas with 4+ in a ' +
           digits(this.areas.sample) +
           ' node sample · ' +
+          (hosted ? new Date(this.areas.at).toISOString().slice(0, 10) + ' ' : '') +
           utc(this.areas.at) +
           ' UTC'
         : ''

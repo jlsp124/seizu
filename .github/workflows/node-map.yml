@@ -1,0 +1,76 @@
+name: Refresh the Pages node map
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # Schedules run on main. Only gh-pages can publish to the protected Pages
+  # environment. Dispatch the same workflow there without changing that policy.
+  request:
+    if: github.repository == 'jlsp124/seizu' && !github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run node-map.yml --repo jlsp124/seizu --ref gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  snapshot:
+    if: github.repository == 'jlsp124/seizu' && !github.event.repository.private && github.ref == 'refs/heads/gh-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.refresh.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: site
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: source
+          sparse-checkout: tools
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Refresh aggregate totals and keep the previous deployment on a provider outage
+        id: refresh
+        run: |
+          if node source/tools/pages-survey.mjs site; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No complete node survey. Keeping the last dated map."
+          fi
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.refresh.outputs.ready == 'true'
+        with:
+          path: site
+          retention-days: 1
+
+  publish:
+    needs: snapshot
+    if: needs.snapshot.outputs.ready == 'true'
+    concurrency: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Publish the same site with updated counts
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

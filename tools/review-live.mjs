@@ -1,7 +1,8 @@
 // Fixture messages exist only inside these browser tests. --live uses the public feeds.
-import { launch, desktop, phone, url } from './browser.mjs'
+import { launch, desktop, phone, url as local } from './browser.mjs'
 import assert from 'node:assert/strict'
 const live = process.argv.includes('--live')
+const url = live && process.env.SEIZU_REVIEW_URL ? process.env.SEIZU_REVIEW_URL : local
 const browser = await launch()
 const issues = []
 const sources = new Set()

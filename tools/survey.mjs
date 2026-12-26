@@ -99,17 +99,21 @@ export function clusters(data, at) {
   }
   return { at, sample: data.nodes.length, places: places.sort((a, b) => b.count - a.count) }
 }
+export async function countrySurvey() {
+  try {
+    return liveTotals(await read(current + '1&offset=0'), Date.now())
+  } catch {
+    return summarize(await read(url))
+  }
+}
+export async function areaSurvey() {
+  const data = clusters(await read(current + '10000&offset=0'), Date.now())
+  if (!data.places.length) throw Error('Regional survey empty')
+  return data
+}
 export function attachSurvey(server) {
-  route(server, '/api/node-survey', 60000, async () => {
-    try {
-      return liveTotals(await read(current + '1&offset=0'), Date.now())
-    } catch {
-      return summarize(await read(url))
-    }
-  })
-  route(server, '/api/areas', 300000, async () =>
-    clusters(await read(current + '10000&offset=0'), Date.now()),
-  )
+  route(server, '/api/node-survey', 60000, countrySurvey)
+  route(server, '/api/areas', 300000, areaSurvey)
 }
 function route(server, path, ttl, load) {
   let pending,

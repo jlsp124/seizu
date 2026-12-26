@@ -173,7 +173,7 @@ export function show(panel: Panel, survey: Survey, feed: Stream, h: History, tx?
       <h3>Data and credits</h3>
       <p>Seizu by Jovan Pahal. <a href="https://www.blockchain.com/explorer/api/api_websocket">Blockchain.com</a> and <a href="https://mempool.space/docs/api/websocket">mempool.space</a> arrivals. Fees and queue history from mempool.space. Live price from <a href="https://exchange.coinbase.com/">Coinbase Exchange</a>. Daily activity and prices from <a href="https://coinmetrics.io/community-network-data/">Coin Metrics</a>. <a href="https://btcnodes.io/">BTC Nodes</a> counts with <a href="https://www.naturalearthdata.com/">Natural Earth</a> label points. Recent data stays in memory.</p>
       <p>NASA Earth Observatory, Blue Marble by Reto Stöckli (2004) and Black Marble by Joshua Stevens with Suomi NPP data from Miguel Román (2016). Recolored with artistic lighting.</p>
-      <p>Fonts under SIL OFL · <a href="/fonts/Geist-OFL.txt">Geist Mono</a> and <a href="/fonts/NotoSerifJP-OFL.txt">Noto Serif JP</a>. <a href="/three-license.txt">Three.js</a> under MIT.</p>`
+      <p>Fonts under SIL OFL · <a href="${import.meta.env.BASE_URL}fonts/Geist-OFL.txt">Geist Mono</a> and <a href="${import.meta.env.BASE_URL}fonts/NotoSerifJP-OFL.txt">Noto Serif JP</a>. <a href="${import.meta.env.BASE_URL}three-license.txt">Three.js</a> under MIT.</p>`
   }
 
   box.showModal()
