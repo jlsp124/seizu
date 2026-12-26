@@ -14,6 +14,8 @@
     "prepare:data": "node tools/archive.mjs",
     "prepare:maps": "node tools/maps.mjs",
     "review": "node tools/review.mjs",
+    "review:display": "node tools/display.mjs",
+    "review:features": "node tools/features.mjs",
     "review:recovery": "node tools/recovery.mjs",
     "capture": "node tools/capture.mjs"
   },

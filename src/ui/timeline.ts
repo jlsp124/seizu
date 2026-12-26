@@ -23,7 +23,7 @@ export function timeline() {
 let signature = ''
 let bounds = [0, LAST]
 function windowBounds(s: Store) {
-  if (!s.times.length || s.live) return
+  if (!s.times.length || s.live || s.height !== s.requested) return
   const h = s.height
   if ((h < bounds[0] || h > bounds[1]) && h >= 0 && s.anchor >= bounds[0] && s.anchor <= bounds[1])
     s.anchor = h

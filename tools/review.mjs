@@ -87,7 +87,7 @@ try {
       cacheStorage: await caches.keys(),
     }
   })
-  assert.equal(measurements.desktop.fonts.filter(([, s]) => s === 'loaded').length, 2)
+  assert.equal(measurements.desktop.fonts.filter(([, s]) => s === 'loaded').length, 3)
   assert(!(await p.locator('#messages').isVisible()))
   measurements.bytes = (await Promise.all(received.map(async (r) => (await r.body()).length))).reduce(
     (a, b) => a + b,
@@ -109,9 +109,9 @@ try {
   assert(!after.equals(await ss()))
   await click(p, 'reset')
   await click(p, 'layers')
-  await click(p, 'layer-clouds')
-  assert.equal(await p.locator('[data-do="layer-clouds"]').getAttribute('aria-checked'), 'false')
-  await click(p, 'layer-clouds')
+  await click(p, 'layer-nodes')
+  assert.equal(await p.locator('[data-do="layer-nodes"]').getAttribute('aria-checked'), 'false')
+  await click(p, 'layer-nodes')
   await press(p, 'Escape')
   await click(p, 'cosmos')
   await p.waitForTimeout(675)
@@ -137,16 +137,23 @@ try {
   assert.match(await p.innerText('#panel'), /Block 9 reward/)
   await press(p, 'ArrowRight')
   await height(p, 170)
-  await p.waitForTimeout(1550)
+  await p.waitForFunction(
+    () => [...document.querySelectorAll('.comet')].filter((g) => g.style.display !== 'none').length === 2,
+  )
+  const head = p.locator('.comet').last()
+  const position = await head.getAttribute('transform')
+  await p.waitForTimeout(280)
+  assert.notEqual(await head.getAttribute('transform'), position)
+  await p.waitForTimeout(450)
   assert.match(await p.innerText('#panel'), /Separate mining reward/)
-  assert.equal(await p.textContent('#dest'), '10 BTC')
-  assert.equal(await p.textContent('#loop'), '40 BTC')
+  assert.equal(await p.textContent('#dest'), '10 BTC sent')
+  assert.equal(await p.textContent('#loop'), '40 BTC back')
   measurements.transfer = await frames(p)
   console.log('Transfer', measurements.transfer)
   await click(p, 'ledger')
   assert.equal(await p.locator('#panel section').count(), 2)
   await p.locator('#panel .entry').last().click()
-  assert.match(await p.innerText('#panel'), /First transfer/)
+  assert.match(await p.innerText('#panel'), /The first payment/)
   await press(p, 'f')
   await p.waitForTimeout(600)
   await press(p, 'h')
@@ -166,7 +173,11 @@ try {
   await p.mouse.move(slider.x + slider.width * 0.5, slider.y + 22, { steps: 10 })
   assert(await p.locator('.preview').count())
   await p.mouse.up()
-  await height(p, 85)
+  await p.waitForFunction(
+    () =>
+      [499, 500].includes(Number(document.getElementById('height').textContent)) &&
+      !document.body.classList.contains('preview'),
+  )
   await jump(p, 0)
   await click(p, 'jump')
   await p.fill('#jumpUTC', '2009-01-12T03:30:24')
@@ -178,21 +189,34 @@ try {
   await p.evaluate(() => {
     const label = document.getElementById('height')
     window.visits = [0]
+    window.start = performance.now()
+    window.observed = false
     new MutationObserver(() => {
       const n = Number(label.textContent)
+      if (
+        n > 170 &&
+        n < 190 &&
+        !document.getElementById('paymentNote').hidden &&
+        !document.getElementById('orbit').hidden
+      )
+        window.observed = true
       if (n !== window.visits.at(-1)) window.visits.push(n)
     }).observe(label, { childList: true })
   })
   await press(p, 'Space')
-  await p.waitForFunction(() => document.getElementById('height').textContent === '170', undefined, {
-    timeout: 25000,
+  await p.waitForFunction(() => document.getElementById('height').textContent === '999', undefined, {
+    timeout: 80000,
   })
   const visits = await p.evaluate(() => window.visits)
   assert.deepEqual(
     visits,
-    Array.from({ length: 171 }, (_, i) => i),
+    Array.from({ length: 1000 }, (_, i) => i),
   )
-  console.log('Offline playback', visits.length)
+  assert(await p.evaluate(() => window.observed))
+  measurements.replaySeconds = await p.evaluate(
+    () => +((performance.now() - window.start) / 1000).toFixed(2),
+  )
+  console.log('Offline playback', visits.length, measurements.replaySeconds, 's')
   await p.close()
   const m = await browser.newPage({
     viewport: phone,
@@ -215,7 +239,7 @@ try {
   }
   const restore = await m.locator('#panel .action').boundingBox()
   assert(restore.y + restore.height <= g.panel.y + g.panel.height)
-  await m.tap('#panel .action')
+  await press(m, 'ArrowLeft')
   await height(m, 169)
   assert.deepEqual((await geometry(m)).source, old.source)
   await m.tap('[data-do="display"]')
