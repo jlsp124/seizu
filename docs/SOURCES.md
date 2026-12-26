@@ -4,21 +4,29 @@
 
 These are independent reference composites. The globe is a visualization. Its illumination is artistic and unrelated to the block timestamp. NASA does not endorse this project, Bitcoin or any other product.
 
-- **NASA Earth Observatory** · [Blue Marble Next Generation with topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/), July 2004, 5400 × 2700. [Reto Stöckli, NASA Goddard Space Flight Center](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/). The shader derives water from the blue ocean channel and grades the relief in silver.
+- **NASA Earth Observatory** · [Blue Marble Next Generation with topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/), July 2004, 5400 × 2700. [Reto Stöckli, NASA Goddard Space Flight Center](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/). The shader derives water from the blue ocean channel and grades the relief in muted blues and greens.
 - **NASA Earth Observatory** · [Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/), grayscale 0.1°. [Joshua Stevens, with Suomi NPP VIIRS data from Miguel Román, NASA GSFC](https://science.nasa.gov/earth/earth-observatory/night-light-maps-open-up-new-applications-90008/). Rescaled for a subtle night emission layer.
 - Both NASA sources are used under [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) for informational use with credit. Do not claim copyright in NASA material or imply endorsement.
-- **Solar System Scope** · [Earth clouds](https://www.solarsystemscope.com/textures/), 8K composite based on NASA imagery. [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Resampled, contrast adjusted and shaded as cloud density. No observation date is inferred.
+- Earlier review only, removed from the current app. **Solar System Scope** · [Earth clouds](https://www.solarsystemscope.com/textures/), 8K composite based on NASA imagery. [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Resampled, contrast adjusted and shaded as cloud density. No observation date is inferred.
 
 [tools/maps.mjs](../tools/maps.mjs) lists exact download URLs. `npm run prepare:maps` resizes inputs and encodes WebP at quality 94. The checked-in copies are ready to use. Originals stay in ignored `.work/raw`. No maps are fetched from outside the app at runtime.
 
 ## Typography
 
-Both WOFF2 files are unmodified, self-hosted and licensed under the SIL Open Font License 1.1.
+All three WOFF2 files are unmodified, self-hosted and licensed under the SIL Open Font License 1.1.
 
 - [Geist Mono Variable](https://github.com/vercel/geist-font/blob/d07fbc10040381664adb11ca590ba9402ee1914c/packages/next/dist/fonts/geist-mono/GeistMono-Variable.woff2) © 2026 The Geist Project Authors. [Notice](../public/fonts/Geist-OFL.txt).
 - [Departure Mono Regular](https://github.com/rektdeckard/departure-mono/blob/75152a3f1e6dacdd248a6c397c97dbf27e33eea0/public/assets/DepartureMono-Regular.woff2) © 2022–2024 Helena Zhang. [Notice](../public/fonts/Departure-LICENSE.txt).
 
-## Mainnet archive
+- [Noto Serif JP 600](https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@600&text=%E6%98%9F%E5%9B%B3&display=swap) © 2012 Google Inc. [Two-glyph 星図 subset](https://fonts.gstatic.com/l/font?kit=xn71YHs72GKoTvER4Gn3b5eMRtWGkp6o7MjQ2bzvPebFOLFUWrtzP-s&skey=311bf6d07cd0b6c8&v=v34) served by Google Fonts, copied locally without edits. [Notice](../public/fonts/NotoSerifJP-OFL.txt).
+
+## Reachable nodes
+
+[BTC Nodes](https://btcnodes.io/), Rodrigo Martínez, [public aggregate feed](https://btcnodes.io/api/home). The 25 December 2026 23:24:25 UTC snapshot reported 23,624 reachable nodes. 6,865 had a country or territory across 96 regions. The remaining 16,759 have no country attribution here. A reachable computer can serve many wallets or none. The survey cannot see every node. The app contains aggregate facts with source and time. No explorer content, address lists, IPs or private observations are republished. The [software license](https://github.com/brunneis/btcnodes) applies to their code. No separate license is asserted over their database.
+
+[Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) contributors, public domain. [Preparation](../tools/nodes.mjs) reads 1:50m admin 0 country and map unit label points from [a pinned revision](https://github.com/nvkelso/natural-earth-vector/tree/ca96624a56bd078437bca8184e78163e5039ad19/geojson), rounds to two decimals and joins by country code. These coordinates position symbols on a map. No node coordinates or historical coverage are implied. Run `npm run prepare:nodes` only to take a new snapshot. Review the date, counts and source terms before publishing.
+
+## Bitcoin archive
 
 Run `npm run prepare:data` only to rebuild the bundled pack. From block 170, [Blockstream Esplora](https://github.com/Blockstream/esplora/blob/master/API.md) supplies raw blocks by parent hash. The downloader waits at least 1.1 seconds between requests, backs off on failures and saves only these tiny historical records under `.work/raw`. The parser verifies each header hash and transaction Merkle root. It strips input signatures, messages and nonessential fields. [Blockchain.com](https://www.blockchain.com/explorer/api/blockchain_api) independently supplied height, hash, timestamp, transaction IDs, output amounts and scripts at 0, 9, 169 and 170. This cross-check does not validate consensus, signatures or proof of work.
 

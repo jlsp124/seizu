@@ -10,6 +10,7 @@
     "build:pages": "npm run build -- --base=/seizu/ --outDir=.work/site/seizu",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
+    "prepare:nodes": "node tools/nodes.mjs",
     "prepare:data": "node tools/archive.mjs",
     "prepare:maps": "node tools/maps.mjs",
     "review": "node tools/review.mjs",
